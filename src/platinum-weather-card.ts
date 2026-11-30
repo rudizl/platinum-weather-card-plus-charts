@@ -3360,24 +3360,23 @@ export class PlatinumWeatherCard extends LitElement {
     `;
   }
 
-  get slotForecastMax(): TemplateResult {
-    //tjl using new forecast subscribe method.
-    const temp_max = this._firstDayProp('temperature');
-
+  // Today's forecast high or low, as the slots show it: the state of a sensor, or, when the key is a weather entity, today's figure of
+  // its forecast. The four slots that show it (forecast_max, forecast_min, temp_maximums, temp_minimums) take it from here, so that none
+  // of them reads the state of a weather entity, which is a condition ("sunny") and not a number.
+  private _todayForecastTemp(key: 'entity_forecast_max' | 'entity_forecast_min'): string {
+    const entity = this._config[key];
+    const stateObj = entity ? this.hass.states[entity] : undefined;
+    if (!entity || stateObj === undefined) return '---';
+    const raw = entity.match('^weather.') === null
+      ? stateObj.state
+      : this._firstDayProp(key === 'entity_forecast_max' ? 'temperature' : 'templow');
+    if (raw === undefined || raw === null || raw === '' || !Number.isFinite(Number(raw))) return '---';
     const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
-    
-    const temp = this._config.entity_forecast_max && this.hass.states[this._config.entity_forecast_max] !== undefined
-      ? this._config.entity_forecast_max.match('^weather.') === null
-        ? (this.hass.states[this._config.entity_forecast_max].state === 'unknown' || this.hass.states[this._config.entity_forecast_max].state === 'unavailable')
-          ? '---'
-          : (Number(this.hass.states[this._config.entity_forecast_max].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-        : temp_max !== undefined
-      //: this.hass.states[this._config.entity_forecast_max].attributes.forecast[0].temperature !== undefined
-          ? (Number(temp_max)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-        //? (Number(this.hass.states[this._config.entity_forecast_max].attributes.forecast[0].temperature)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-          : '---'
-      : "---";
+    return Number(raw).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
 
+  get slotForecastMax(): TemplateResult {
+    const temp = this._todayForecastTemp('entity_forecast_max');
     const units = temp !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     return html`
       <li data-slot="forecast_max">
@@ -3393,21 +3392,7 @@ export class PlatinumWeatherCard extends LitElement {
   }
 
   get slotForecastMin(): TemplateResult {
-    //tjl using new forecast subscribe method.
-    const temp_low = this._firstDayProp('templow');
-
-    const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
-    const temp = this._config.entity_forecast_min && this.hass.states[this._config.entity_forecast_min] !== undefined
-      ? this._config.entity_forecast_min.match('^weather.') === null
-        ? (this.hass.states[this._config.entity_forecast_min].state === 'unknown' || this.hass.states[this._config.entity_forecast_min].state === 'unavailable')
-          ? '---'
-          : (Number(this.hass.states[this._config.entity_forecast_min].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-        : temp_low !== undefined
-      //: this.hass.states[this._config.entity_forecast_min].attributes.forecast[0].templow !== undefined
-          ? (Number(temp_low)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-        //? (Number(this.hass.states[this._config.entity_forecast_min].attributes.forecast[0].templow)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-          : '---'
-      : "---";
+    const temp = this._todayForecastTemp('entity_forecast_min');
     const units = temp !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     return html`
       <li data-slot="forecast_min">
@@ -3463,7 +3448,8 @@ export class PlatinumWeatherCard extends LitElement {
   get slotTempMaximums(): TemplateResult {
     const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
     const temp_obs = this._config.entity_observed_max && this.hass.states[this._config.entity_observed_max] !== undefined ? (Number(this.hass.states[this._config.entity_observed_max].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
-    const temp_for = this._config.entity_forecast_max && this.hass.states[this._config.entity_forecast_max] !== undefined ? (Number(this.hass.states[this._config.entity_forecast_max].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
+    const temp_for = this._todayForecastTemp('entity_forecast_max');
+    const units_for = temp_for !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     const units = temp_obs !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     return html`
       <li data-slot="temp_maximums">
@@ -3474,7 +3460,7 @@ export class PlatinumWeatherCard extends LitElement {
           <div class="slot-text">${this.localeTextObsMax}&nbsp;</div>
           <div class="slot-text observed-max-text">${temp_obs}</div>${units}
           <div class="slot-text">&nbsp;(${this.localeTextFore}&nbsp;</div>
-          <div class="slot-text forecast-max-text">${temp_for}</div>${units}
+          <div class="slot-text forecast-max-text">${temp_for}</div>${units_for}
           <div class="slot-text">)</div>
         </div>
       </li>
@@ -3484,7 +3470,8 @@ export class PlatinumWeatherCard extends LitElement {
   get slotTempMinimums(): TemplateResult {
     const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
     const temp_obs = this._config.entity_observed_min && this.hass.states[this._config.entity_observed_min] !== undefined ? (Number(this.hass.states[this._config.entity_observed_min].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
-    const temp_for = this._config.entity_forecast_min && this.hass.states[this._config.entity_forecast_min] !== undefined ? (Number(this.hass.states[this._config.entity_forecast_min].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
+    const temp_for = this._todayForecastTemp('entity_forecast_min');
+    const units_for = temp_for !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     const units = temp_obs !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     return html`
       <li data-slot="temp_minimums">
@@ -3495,7 +3482,7 @@ export class PlatinumWeatherCard extends LitElement {
           <div class="slot-text">${this.localeTextObsMin}&nbsp;</div>
           <div class="slot-text observed-min-text">${temp_obs}</div>${units}
           <div class="slot-text">&nbsp;(${this.localeTextFore}&nbsp;</div>
-          <div class="slot-text forecast-min-text">${temp_for}</div>${units}
+          <div class="slot-text forecast-min-text">${temp_for}</div>${units_for}
           <div class="slot-text">)</div>
         </div>
       </li>
