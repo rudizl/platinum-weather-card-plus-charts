@@ -86,7 +86,7 @@ describe('temp_maximums and temp_minimums, with the forecast keys on sensors', (
   it('the state of the sensor, as it was', async () => {
     const el = await card(SENSORS, { ...OBSERVED, 'sensor.fc_max': { state: '30' }, 'sensor.fc_min': { state: '14' } });
     expect(figures(el)).toEqual({ maximums: '30', minimums: '14', max: '30', min: '14' });
-    expect(whole(el, 'temp_maximums')).toMatch(/18\s*°C\s*\(.*30\s*°C\s*\)$/);
+    expect(whole(el, 'temp_maximums')).toMatch(/18\s*°C\s*\(30°\)$/);
     agree(el);
   });
 

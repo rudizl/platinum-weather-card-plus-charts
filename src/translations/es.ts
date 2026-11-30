@@ -444,7 +444,10 @@ const es: Translation = {
     "forecast_min": "Mín hoy",
     "pos_today": "Previsión",
     "pos_tomorrow": "Prev mañana",
-    "fore": "Prev",
+    "temp_max_short": "Máx",
+    "temp_min_short": "Mín",
+    "temp_max_hint": "Máxima medida hoy, previsión entre paréntesis",
+    "temp_min_hint": "Mínima medida hoy, previsión entre paréntesis",
     "fire_danger": "Fuego",
     "gust": "Ráfaga",
     "pos_tomorrow_compact": "Mañ"

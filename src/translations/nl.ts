@@ -444,7 +444,10 @@ const nl: Translation = {
     "forecast_min": "Min vandaag",
     "pos_today": "Prognose",
     "pos_tomorrow": "Prog morgen",
-    "fore": "Prog",
+    "temp_max_short": "Max",
+    "temp_min_short": "Min",
+    "temp_max_hint": "Gemeten maximum vandaag, verwachting tussen haakjes",
+    "temp_min_hint": "Gemeten minimum vandaag, verwachting tussen haakjes",
     "fire_danger": "Brand",
     "gust": "Windstoot",
     "pos_tomorrow_compact": "Morgen"

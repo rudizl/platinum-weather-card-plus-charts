@@ -444,7 +444,10 @@ const pl: Translation = {
     "forecast_min": "Min Temperatura",
     "pos_today": "Prognoza",
     "pos_tomorrow": "Prog jutro",
-    "fore": "Prog",
+    "temp_max_short": "Maks",
+    "temp_min_short": "Min",
+    "temp_max_hint": "Zmierzone maksimum dziś, prognoza w nawiasie",
+    "temp_min_hint": "Zmierzone minimum dziś, prognoza w nawiasie",
     "fire_danger": "Ogień",
     "gust": "Poryw",
     "pos_tomorrow_compact": "Jutro"
