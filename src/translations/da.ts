@@ -444,7 +444,10 @@ const da: Translation = {
     "forecast_min": "Laveste i dag",
     "pos_today": "Vejrudsigt",
     "pos_tomorrow": "Prog i morgen",
-    "fore": "Prog",
+    "temp_max_short": "Maks",
+    "temp_min_short": "Min",
+    "temp_max_hint": "Målt maksimum i dag, prognosen i parentes",
+    "temp_min_hint": "Målt minimum i dag, prognosen i parentes",
     "fire_danger": "Brand",
     "gust": "Vindstød",
     "pos_tomorrow_compact": "Morgen"

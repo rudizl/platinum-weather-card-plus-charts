@@ -3445,48 +3445,41 @@ export class PlatinumWeatherCard extends LitElement {
     `;
   }
 
-  get slotTempMaximums(): TemplateResult {
+  // "Max 18°C (20°)": the measured figure with its unit, then today's forecast in
+  // brackets, smaller and paler. Half a card is about 160 px wide, and the long
+  // form ("Obs Max 18°C (Fore 20°C)") ran under the slot beside it in most
+  // languages. What the two figures are is in the tooltip.
+  private _slotTempExtreme(kind: 'max' | 'min'): TemplateResult {
     const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
-    const temp_obs = this._config.entity_observed_max && this.hass.states[this._config.entity_observed_max] !== undefined ? (Number(this.hass.states[this._config.entity_observed_max].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
-    const temp_for = this._todayForecastTemp('entity_forecast_max');
-    const units_for = temp_for !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
+    const entity = kind === 'max' ? this._config.entity_observed_max : this._config.entity_observed_min;
+    const stateObj = entity ? this.hass.states[entity] : undefined;
+    const observed = stateObj === undefined || stateObj.state === '' ? NaN : Number(stateObj.state);
+    const temp_obs = Number.isFinite(observed)
+      ? observed.toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+      : "---";
+    const temp_for = this._todayForecastTemp(kind === 'max' ? 'entity_forecast_max' : 'entity_forecast_min');
     const units = temp_obs !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
+    const degree = temp_for !== "---" ? '°' : '';
     return html`
-      <li data-slot="temp_maximums">
+      <li data-slot="temp_${kind}imums" title=${tCard(this.locale, `temp_${kind}_hint`)}>
         <div class="slot">
           <div class="slot-icon">
-            <ha-icon icon="mdi:thermometer-high"></ha-icon>
+            <ha-icon icon=${kind === 'max' ? 'mdi:thermometer-high' : 'mdi:thermometer-low'}></ha-icon>
           </div>
-          <div class="slot-text">${this.localeTextObsMax}&nbsp;</div>
-          <div class="slot-text observed-max-text">${temp_obs}</div>${units}
-          <div class="slot-text">&nbsp;(${this.localeTextFore}&nbsp;</div>
-          <div class="slot-text forecast-max-text">${temp_for}</div>${units_for}
-          <div class="slot-text">)</div>
+          <div class="slot-text">${tCard(this.locale, `temp_${kind}_short`)}&nbsp;</div>
+          <div class="slot-text observed-${kind}-text">${temp_obs}</div>${units}
+          <div class="slot-text trim slot-forecast">&nbsp;(<span class="forecast-${kind}-text">${temp_for}</span>${degree})</div>
         </div>
       </li>
     `;
   }
 
+  get slotTempMaximums(): TemplateResult {
+    return this._slotTempExtreme('max');
+  }
+
   get slotTempMinimums(): TemplateResult {
-    const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
-    const temp_obs = this._config.entity_observed_min && this.hass.states[this._config.entity_observed_min] !== undefined ? (Number(this.hass.states[this._config.entity_observed_min].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
-    const temp_for = this._todayForecastTemp('entity_forecast_min');
-    const units_for = temp_for !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
-    const units = temp_obs !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
-    return html`
-      <li data-slot="temp_minimums">
-        <div class="slot">
-          <div class="slot-icon">
-            <ha-icon icon="mdi:thermometer-low"></ha-icon>
-          </div>
-          <div class="slot-text">${this.localeTextObsMin}&nbsp;</div>
-          <div class="slot-text observed-min-text">${temp_obs}</div>${units}
-          <div class="slot-text">&nbsp;(${this.localeTextFore}&nbsp;</div>
-          <div class="slot-text forecast-min-text">${temp_for}</div>${units_for}
-          <div class="slot-text">)</div>
-        </div>
-      </li>
-    `;
+    return this._slotTempExtreme('min');
   }
 
   get slotUvSummary(): TemplateResult {
@@ -5105,10 +5098,6 @@ export class PlatinumWeatherCard extends LitElement {
 
   get localeTextObservedMin(): string { return tCard(this.locale, this.compact ? 'obs_min' : 'observed_min'); }
 
-  get localeTextObsMax(): string { return tCard(this.locale, 'obs_max'); }
-
-  get localeTextObsMin(): string { return tCard(this.locale, 'obs_min'); }
-
   get localeTextForecastMax(): string { return tCard(this.locale, this.compact ? 'forecast_max_compact' : 'forecast_max'); }
 
   get localeTextForecastMin(): string { return tCard(this.locale, this.compact ? 'forecast_min_compact' : 'forecast_min'); }
@@ -5116,8 +5105,6 @@ export class PlatinumWeatherCard extends LitElement {
   get localeTextPosToday(): string { return this.compact ? '' : tCard(this.locale, 'pos_today'); }
 
   get localeTextPosTomorrow(): string { return tCard(this.locale, this.compact ? 'pos_tomorrow_compact' : 'pos_tomorrow'); }
-
-  get localeTextFore(): string { return tCard(this.locale, 'fore'); }
 
   get localeTextUVRating(): string { return tCard(this.locale, 'uv_rating'); }
 
@@ -5710,6 +5697,10 @@ export class PlatinumWeatherCard extends LitElement {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+      .slot-forecast {
+        font-size: 0.85em;
+        opacity: 0.65;
       }
       .label-text {
         display: table-cell;
