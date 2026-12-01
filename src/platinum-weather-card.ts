@@ -2975,7 +2975,7 @@ export class PlatinumWeatherCard extends LitElement {
 
   // Pressure trend from an optional derivative/trend sensor:
   // numeric state → sign decides rising/steady/falling (|x| <= 0.05 ≈ steady);
-  // text states 'rising'/'steady'/'falling' (and up/down) also accepted
+  // text states 'rising'/'steady'/'falling' (and up/down, rising_quickly/falling_quickly) also accepted
   // The numeric state of entity_pressure_trend in hPa per hour, in whatever unit its sensor gives (hPa/h, inHg/h, mmHg/h, Pa/min,
   // hPa/3h...; no unit is hPa/h, as before), or null when it is no number (a trend in words, unknown). Read as hPa/h whatever its unit,
   // -0.06 inHg/h (about -2 hPa/h, falling fast) was steady.
@@ -2993,21 +2993,33 @@ export class PlatinumWeatherCard extends LitElement {
     return pressureToHpa(value, m[1]) / hours;
   }
 
+  // A trend in words, as a sensor with device_class enum gives it (rising_quickly, rising, steady, falling, falling_quickly; up, down
+  // and the like too), in hPa per hour: 0.2 for a plain rise or fall, as before, and 0.5 for a quick one, which is past the 0.3 at
+  // which Zambretti calls the pressure rising or falling. Null when the state is not one of these words.
+  private get _trendWordHpaPerHour(): number | null {
+    const entity = this._config.entity_pressure_trend;
+    if (!entity || !this.hass.states[entity]) return null;
+    const s = String(this.hass.states[entity].state).toLowerCase().trim().replace(/[\s-]+/g, '_');
+    if (['rising_quickly', 'rising_rapidly', 'rising_fast'].includes(s)) return 0.5;
+    if (['falling_quickly', 'falling_rapidly', 'falling_fast'].includes(s)) return -0.5;
+    if (['rising', 'up', 'increasing'].includes(s)) return 0.2;
+    if (['falling', 'down', 'decreasing'].includes(s)) return -0.2;
+    if (['steady', 'stable'].includes(s)) return 0;
+    return null;
+  }
+
   get pressureTrend(): 'rising' | 'steady' | 'falling' | null {
     const entity = this._config.entity_pressure_trend;
     if (!entity || !this.hass.states[entity]) return null;
-    const raw = this.hass.states[entity].state;
     const n = this._trendHpaPerHourRaw ?? NaN;
     if (!isNaN(n)) {
       if (n > 0.05) return 'rising';
       if (n < -0.05) return 'falling';
       return 'steady';
     }
-    const s = String(raw).toLowerCase();
-    if (['rising', 'up', 'increasing'].includes(s)) return 'rising';
-    if (['falling', 'down', 'decreasing'].includes(s)) return 'falling';
-    if (['steady', 'stable'].includes(s)) return 'steady';
-    return null;
+    const word = this._trendWordHpaPerHour;
+    if (word === null) return null;
+    return word > 0 ? 'rising' : word < 0 ? 'falling' : 'steady';
   }
 
   // A number from a state or an attribute, or null. Number(null) and Number('') are 0, which is not "not a number": a weather entity that
@@ -3149,7 +3161,7 @@ export class PlatinumWeatherCard extends LitElement {
     if (this._config.option_local_forecast !== true || !entity || !this.hass.states[entity]) return null;
     const pressure = this._zambrettiPressureHpa;
     if (pressure === null) return null;
-    // Trend in hPa/h: numeric derivative sensor preferred, categorical mapped to ±0.2
+    // Trend in hPa/h: numeric derivative sensor preferred, a trend in words mapped to ±0.2, or ±0.5 when quick
     let trend = 0.0;
     const trendEntity = this._config.entity_pressure_trend;
     if (trendEntity && this.hass.states[trendEntity]) {
@@ -3157,8 +3169,8 @@ export class PlatinumWeatherCard extends LitElement {
       if (!isNaN(n)) {
         trend = n;
       } else {
-        const cat = this.pressureTrend;
-        trend = cat === 'rising' ? 0.2 : cat === 'falling' ? -0.2 : 0.0;
+        // in words: 0.2 for a rise or a fall, 0.5 for a quick one
+        trend = this._trendWordHpaPerHour ?? 0.0;
       }
     }
     const north = (this.hass.config?.latitude ?? 42) >= 0;
