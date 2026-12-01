@@ -67,3 +67,31 @@ describe('a pressure trend in five words', () => {
     expect(number('0.02').pressureTrend).toBe('steady');
   });
 });
+
+// Sager took only a number from entity_pressure_trend: with a trend in words it was handed 0, a steady barometer, whatever the word.
+// The two local forecasts now read the trend from one place, so the same state is the same hPa per hour for both.
+describe('a pressure trend in words, for Sager as for Zambretti', () => {
+  it.each([
+    ['rising_quickly', 0.5], ['rising', 0.2], ['steady', 0], ['falling', -0.2], ['falling_quickly', -0.5],
+  ])('%s is %f hPa/h for Sager', (state, hpa) => {
+    expect(card(state).pressureTrendHpaPerHour).toBeCloseTo(hpa, 6);
+  });
+
+  it('the same state is the same trend for both: Sager\'s figure, given to Zambretti as a number, is Zambretti\'s forecast', () => {
+    for (const state of ['rising_quickly', 'rising', 'steady', 'falling', 'falling_quickly']) {
+      const sager = card(state).pressureTrendHpaPerHour as number;
+      expect(sager, state).not.toBeNull();
+      expect(card(state).localForecastText, state).toBe(number(String(sager)).localForecastText);
+    }
+  });
+
+  it('a word the card does not know is no trend for Sager, as a sensor that is unknown', () => {
+    expect(card('sideways').pressureTrendHpaPerHour).toBeNull();
+    expect(card('unknown').pressureTrendHpaPerHour).toBeNull();
+  });
+
+  it('a number is the number, for both', () => {
+    expect(number('-1.6').pressureTrendHpaPerHour).toBeCloseTo(-1.6, 6);
+  });
+});
+

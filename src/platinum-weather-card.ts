@@ -3008,6 +3008,13 @@ export class PlatinumWeatherCard extends LitElement {
     return null;
   }
 
+  // The trend of entity_pressure_trend in hPa per hour, as both local forecasts read it: the number in the unit of its sensor, or a
+  // trend in words. Zambretti and Sager take it from here and nowhere else, so that one cannot learn a state the other does not know
+  // (Sager took only a number, and with a trend in words saw a steady barometer). Null without either.
+  private get _trendHpaPerHour(): number | null {
+    return this._trendHpaPerHourRaw ?? this._trendWordHpaPerHour;
+  }
+
   get pressureTrend(): 'rising' | 'steady' | 'falling' | null {
     const entity = this._config.entity_pressure_trend;
     if (!entity || !this.hass.states[entity]) return null;
@@ -3064,7 +3071,7 @@ export class PlatinumWeatherCard extends LitElement {
 
   // Pressure change in hPa per hour, with the atmospheric tide removed.
   private get pressureTrendHpaPerHour(): number | null {
-    const raw = this._trendHpaPerHourRaw;
+    const raw = this._trendHpaPerHour;
     if (raw === null) return null;
     const lat = this.hass.config?.latitude;
     const lon = this.hass.config?.longitude;
@@ -3161,18 +3168,8 @@ export class PlatinumWeatherCard extends LitElement {
     if (this._config.option_local_forecast !== true || !entity || !this.hass.states[entity]) return null;
     const pressure = this._zambrettiPressureHpa;
     if (pressure === null) return null;
-    // Trend in hPa/h: numeric derivative sensor preferred, a trend in words mapped to ±0.2, or ±0.5 when quick
-    let trend = 0.0;
-    const trendEntity = this._config.entity_pressure_trend;
-    if (trendEntity && this.hass.states[trendEntity]) {
-      const n = this._trendHpaPerHourRaw ?? NaN;
-      if (!isNaN(n)) {
-        trend = n;
-      } else {
-        // in words: 0.2 for a rise or a fall, 0.5 for a quick one
-        trend = this._trendWordHpaPerHour ?? 0.0;
-      }
-    }
+    // Trend in hPa/h: a numeric derivative sensor, or a trend in words (±0.2, or ±0.5 when quick); steady without either
+    const trend = this._trendHpaPerHour ?? 0.0;
     const north = (this.hass.config?.latitude ?? 42) >= 0;
     const month = new Date().getMonth() + 1;
     // Wind direction only counts when it is both strong enough and steady enough.

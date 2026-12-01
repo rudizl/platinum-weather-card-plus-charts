@@ -119,6 +119,20 @@ describe('the trend', () => {
     expect(tide).not.toBe(0);
     expect(run(el).a?.trendHpaPerHour).toBeCloseTo(0.4 - tide, 5);
   });
+  it('is ±0.5 hPa/h for a sensor that says rising_quickly or falling_quickly, and ±0.2 for rising or falling', async () => {
+    for (const [state, hpa] of [['falling_quickly', -0.5], ['rising_quickly', 0.5], ['falling', -0.2], ['rising', 0.2], ['steady', 0]] as const) {
+      forget();
+      const el = await card({}, states({ 'sensor.trend': { state, attributes: { device_class: 'enum' } } }), { latitude: undefined, longitude: undefined });
+      expect(run(el).a?.trendHpaPerHour, state).toBeCloseTo(hpa, 5);
+    }
+  });
+  it('has the tide taken off a trend in words too', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOON);
+    const el = await card({}, states({ 'sensor.trend': { state: 'falling_quickly' } }), { latitude: 43.2, longitude: 27.9 });
+    const tide = tidalTrendHpaPerHour(new Date(NOON), 43.2, 27.9, 3);
+    expect(run(el).a?.trendHpaPerHour).toBeCloseTo(-0.5 - tide, 5);
+  });
   it('is a steady barometer when there is no trend sensor, not a guess', async () => {
     const el = await card({ entity_pressure_trend: undefined });
     expect(run(el).a?.trendHpaPerHour).toBe(0);

@@ -175,7 +175,7 @@ A **Verbose forecast text** toggle expands the short phrase into a full sentence
 Inputs used:
 
 - `entity_pressure` — **required.** Sea-level (relative) pressure preferred. Units are auto-converted from the sensor's `unit_of_measurement` (hPa/mbar, inHg, mmHg, kPa, psi, Pa).
-- `entity_pressure_trend` — strongly recommended. A numeric derivative sensor in hPa/h gives the best result (±0.1 hPa/h is the rising/falling threshold); text states `rising`/`steady`/`falling` also work, and so do `rising_quickly` and `falling_quickly`, which count as ±0.5 hPa/h where the plain ones count as ±0.2.
+- `entity_pressure_trend` — strongly recommended. A numeric derivative sensor in hPa/h gives the best result (±0.1 hPa/h is the rising/falling threshold); text states `rising`/`steady`/`falling` also work, and so do `rising_quickly` and `falling_quickly`, which count as ±0.5 hPa/h where the plain ones count as ±0.2, for Zambretti and for Sager alike.
 - `entity_wind_bearing` — optional, refines the forecast (degrees or compass text).
 - **Station altitude** — only set this if your pressure sensor reports *absolute* (station) pressure; the card then applies the barometric sea-level correction using the current temperature. Leave empty for relative/sea-level sensors.
 
