@@ -2994,16 +2994,18 @@ export class PlatinumWeatherCard extends LitElement {
   }
 
   // A trend in words, as a sensor with device_class enum gives it (rising_quickly, rising, steady, falling, falling_quickly; up, down
-  // and the like too), in hPa per hour: 0.2 for a plain rise or fall, as before, and 0.5 for a quick one, which is past the 0.3 at
-  // which Zambretti calls the pressure rising or falling. Null when the state is not one of these words.
+  // and the like too), in hPa per hour. The figures follow the classes such a sensor sorts the change over three hours into, the WMO
+  // convention for the barometric tendency as the pws_wunderground integration applies it: steady under 0.5 hPa, rising or falling
+  // from 0.5 to 2.0, quickly from 2.0 up. Per hour that is 0.17 and 0.67, so a plain rise or fall is 0.4 hPa/h, the middle of its
+  // class, and a quick one is 1.0. Null when the state is not one of these words.
   private get _trendWordHpaPerHour(): number | null {
     const entity = this._config.entity_pressure_trend;
     if (!entity || !this.hass.states[entity]) return null;
     const s = String(this.hass.states[entity].state).toLowerCase().trim().replace(/[\s-]+/g, '_');
-    if (['rising_quickly', 'rising_rapidly', 'rising_fast'].includes(s)) return 0.5;
-    if (['falling_quickly', 'falling_rapidly', 'falling_fast'].includes(s)) return -0.5;
-    if (['rising', 'up', 'increasing'].includes(s)) return 0.2;
-    if (['falling', 'down', 'decreasing'].includes(s)) return -0.2;
+    if (['rising_quickly', 'rising_rapidly', 'rising_fast'].includes(s)) return 1.0;
+    if (['falling_quickly', 'falling_rapidly', 'falling_fast'].includes(s)) return -1.0;
+    if (['rising', 'up', 'increasing'].includes(s)) return 0.4;
+    if (['falling', 'down', 'decreasing'].includes(s)) return -0.4;
     if (['steady', 'stable'].includes(s)) return 0;
     return null;
   }
@@ -3168,7 +3170,7 @@ export class PlatinumWeatherCard extends LitElement {
     if (this._config.option_local_forecast !== true || !entity || !this.hass.states[entity]) return null;
     const pressure = this._zambrettiPressureHpa;
     if (pressure === null) return null;
-    // Trend in hPa/h: a numeric derivative sensor, or a trend in words (±0.2, or ±0.5 when quick); steady without either
+    // Trend in hPa/h: a numeric derivative sensor, or a trend in words (±0.4, or ±1.0 when quick); steady without either
     const trend = this._trendHpaPerHour ?? 0.0;
     const north = (this.hass.config?.latitude ?? 42) >= 0;
     const month = new Date().getMonth() + 1;

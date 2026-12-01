@@ -45,21 +45,26 @@ describe('a pressure trend in five words', () => {
     }
   });
 
-  it('Zambretti reads rising_quickly as +0.5 hPa/h and falling_quickly as -0.5', () => {
+  // The figures are those of the classes the sensor sorts a three-hour change into (WMO, as pws_wunderground applies it): steady under
+  // 0.5 hPa, rising or falling to 2.0, quickly from there. Per hour: 0.4 for the middle of rising or falling, 1.0 for a quick one.
+  it('Zambretti reads rising_quickly as +1.0 hPa/h and falling_quickly as -1.0', () => {
     expect(card('rising_quickly').localForecastText).not.toBeNull();
-    expect(card('rising_quickly').localForecastText).toBe(number('0.5').localForecastText);
-    expect(card('falling_quickly').localForecastText).toBe(number('-0.5').localForecastText);
-    // the two are forecasts of their own: not the steady one, and not each other's
+    expect(card('rising_quickly').localForecastText).toBe(number('1').localForecastText);
+    expect(card('falling_quickly').localForecastText).toBe(number('-1').localForecastText);
     const steady = card('steady').localForecastText;
     expect(card('rising_quickly').localForecastText).not.toBe(steady);
     expect(card('falling_quickly').localForecastText).not.toBe(steady);
     expect(card('rising_quickly').localForecastText).not.toBe(card('falling_quickly').localForecastText);
   });
 
-  it('rising and falling stay at 0.2 hPa/h, as they were', () => {
-    expect(card('rising').localForecastText).toBe(number('0.2').localForecastText);
-    expect(card('falling').localForecastText).toBe(number('-0.2').localForecastText);
+  it('rising and falling are 0.4 hPa/h: a rising or a falling barometer for Zambretti, where 0.2 was a steady one', () => {
+    expect(card('rising').localForecastText).toBe(number('0.4').localForecastText);
+    expect(card('falling').localForecastText).toBe(number('-0.4').localForecastText);
     expect(card('steady').localForecastText).toBe(number('0').localForecastText);
+    // 0.4 is past the 0.3 at which Zambretti calls the pressure rising or falling; 0.2 was not
+    expect(card('rising').localForecastText).not.toBe(card('steady').localForecastText);
+    expect(card('falling').localForecastText).not.toBe(card('steady').localForecastText);
+    expect(number('0.2').localForecastText).toBe(card('steady').localForecastText);
   });
 
   it('a number is still read as a number', () => {
@@ -72,7 +77,7 @@ describe('a pressure trend in five words', () => {
 // The two local forecasts now read the trend from one place, so the same state is the same hPa per hour for both.
 describe('a pressure trend in words, for Sager as for Zambretti', () => {
   it.each([
-    ['rising_quickly', 0.5], ['rising', 0.2], ['steady', 0], ['falling', -0.2], ['falling_quickly', -0.5],
+    ['rising_quickly', 1.0], ['rising', 0.4], ['steady', 0], ['falling', -0.4], ['falling_quickly', -1.0],
   ])('%s is %f hPa/h for Sager', (state, hpa) => {
     expect(card(state).pressureTrendHpaPerHour).toBeCloseTo(hpa, 6);
   });
@@ -83,6 +88,16 @@ describe('a pressure trend in words, for Sager as for Zambretti', () => {
       expect(sager, state).not.toBeNull();
       expect(card(state).localForecastText, state).toBe(number(String(sager)).localForecastText);
     }
+  });
+
+  it('in Sager\'s classes: a quick rise or fall is "slowly" (0.7 to 1.4 hPa/h), a plain one is steady (under 0.7)', () => {
+    const quick = card('rising_quickly').pressureTrendHpaPerHour as number;
+    const plain = card('rising').pressureTrendHpaPerHour as number;
+    expect(quick).toBeGreaterThan(0.7);
+    expect(quick).toBeLessThanOrEqual(1.4);
+    expect(plain).toBeLessThan(0.7);
+    expect(card('falling_quickly').pressureTrendHpaPerHour).toBe(-quick);
+    expect(card('falling').pressureTrendHpaPerHour).toBe(-plain);
   });
 
   it('a word the card does not know is no trend for Sager, as a sensor that is unknown', () => {
