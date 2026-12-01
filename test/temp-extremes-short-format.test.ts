@@ -42,9 +42,33 @@ describe('temp_maximums and temp_minimums: the short form', () => {
     expect(whole(el, 'temp_minimums')).toBe('Мин. -3°C (10°)');
   });
 
-  it('with decimals asked for, both figures have them', async () => {
+  // The forecast in the brackets is to the degree whatever option_today_temperature_decimals says: "(-4,0°)" promised a precision a
+  // forecast does not have, and took room in a narrow slot. The measured figure follows the option, as do forecast_max and forecast_min.
+  it('with decimals asked for: the measured figure has one, the forecast in the brackets has none', async () => {
     const el = await card('bg', { option_today_temperature_decimals: true });
-    expect(whole(el, 'temp_minimums')).toBe('Мин. -3,2°C (10,0°)');
+    expect(whole(el, 'temp_minimums')).toBe('Мин. -3,2°C (10°)');
+    expect(whole(el, 'temp_maximums')).toBe('Макс. 18,4°C (20°)');
+  });
+
+  it('a forecast with decimals is rounded to the degree, below zero too', async () => {
+    const day = new Date(); day.setHours(12, 0, 0, 0);
+    const forecast = [{ datetime: day.toISOString(), condition: 'cloudy', temperature: -1.6, templow: -3.6 }, ...makeForecast(2, 1)];
+    const hass = makeHass(STATES, { forecast });
+    for (const decimals of [true, false]) {
+      const el = (await renderCard(baseConfig({ ...CONFIG, forecast_type: 'daily', slot_l2: 'forecast_min', slot_r2: 'forecast_max',
+        option_today_temperature_decimals: decimals } as never), hass)) as HTMLElement;
+      expect(whole(el, 'temp_maximums')).toMatch(/\(-2°\)$/);
+      expect(whole(el, 'temp_minimums')).toMatch(/\(-4°\)$/);
+      // forecast_max and forecast_min still follow the option
+      expect(slot(el, 'forecast_max').querySelector('.forecast-max-text')?.textContent?.trim()).toBe(decimals ? '-1.6' : '-2');
+      expect(slot(el, 'forecast_min').querySelector('.forecast-min-text')?.textContent?.trim()).toBe(decimals ? '-3.6' : '-4');
+    }
+  });
+
+  it('a forecast sensor with decimals: the brackets round it', async () => {
+    const el = await card('en', { weather_entity: undefined, entity_forecast_max: 'sensor.fc', entity_forecast_min: 'sensor.fc', option_today_temperature_decimals: true },
+      { ...STATES, 'sensor.fc': { state: '21.5' } });
+    expect(whole(el, 'temp_maximums')).toBe('Max 18.4°C (22°)');
   });
 
   it('the forecast is the smaller, paler part, and the part that gives way when the slot is narrow', async () => {
@@ -81,10 +105,10 @@ describe('temp_maximums and temp_minimums: the short form', () => {
 });
 
 // jsdom lays nothing out, so the width is held by what decides it: the length of the label. Measured in Home Assistant with the built card,
-// in slots 150 and 158 px wide, the widest case ("Макс. -88,8°C (-88,8°)") is drawn whole in all fifteen languages, the forecast part not
+// in slots 150 and 158 px wide, a wider case than can now occur ("Макс. -88,8°C (-88,8°)") is drawn whole in all fifteen languages, the forecast part not
 // shortened. A label of five characters is the longest of them.
 describe('temp_maximums and temp_minimums: the text fits a slot 160 px wide', () => {
-  const WIDEST = '-88,8°C (-88,8°)';
+  const WIDEST = '-88,8°C (-88°)';
   for (const language of Object.keys(TRANSLATIONS)) {
     it(`${language}: a label of five characters at most, and the old long form is gone`, async () => {
       const texts = cardTexts(language);

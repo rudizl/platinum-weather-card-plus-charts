@@ -54,8 +54,9 @@ describe('temp_maximums and temp_minimums, with the forecast keys on a weather e
     // (the card takes a forecast of three entries or more)
     const forecast: Entry[] = [{ datetime: at(0, 12), condition: 'sunny', temperature: 19.26, templow: 4.82 }, ...makeForecast(2, 1)];
     const el = await card({ weather_entity: 'weather.test', forecast_type: 'daily', option_today_temperature_decimals: true }, WEATHER, forecast);
-    expect(figures(el)).toEqual({ maximums: '19.3', minimums: '4.8', max: '19.3', min: '4.8' });
-    agree(el);
+    // the brackets of the two slots give the forecast to the degree; forecast_max and forecast_min keep the decimal
+    expect(figures(el)).toEqual({ maximums: '19', minimums: '5', max: '19.3', min: '4.8' });
+    for (const slot of Object.values(SLOTS)) expect(whole(el, slot)).not.toMatch(/NaN/);
   });
 
   it('a twice-daily forecast: the high from the day and the low from the night, as in forecast_max and forecast_min', async () => {
