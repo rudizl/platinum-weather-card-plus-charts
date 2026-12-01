@@ -3363,7 +3363,9 @@ export class PlatinumWeatherCard extends LitElement {
   // Today's forecast high or low, as the slots show it: the state of a sensor, or, when the key is a weather entity, today's figure of
   // its forecast. The four slots that show it (forecast_max, forecast_min, temp_maximums, temp_minimums) take it from here, so that none
   // of them reads the state of a weather entity, which is a condition ("sunny") and not a number.
-  private _todayForecastTemp(key: 'entity_forecast_max' | 'entity_forecast_min'): string {
+  // `whole` drops the decimals whatever option_today_temperature_decimals says:
+  // the brackets of temp_maximums and temp_minimums give a forecast to the degree.
+  private _todayForecastTemp(key: 'entity_forecast_max' | 'entity_forecast_min', whole = false): string {
     const entity = this._config[key];
     const stateObj = entity ? this.hass.states[entity] : undefined;
     if (!entity || stateObj === undefined) return '---';
@@ -3371,7 +3373,7 @@ export class PlatinumWeatherCard extends LitElement {
       ? stateObj.state
       : this._firstDayProp(key === 'entity_forecast_max' ? 'temperature' : 'templow');
     if (raw === undefined || raw === null || raw === '' || !Number.isFinite(Number(raw))) return '---';
-    const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
+    const digits = !whole && this._config.option_today_temperature_decimals === true ? 1 : 0;
     return Number(raw).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
@@ -3457,7 +3459,7 @@ export class PlatinumWeatherCard extends LitElement {
     const temp_obs = Number.isFinite(observed)
       ? observed.toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
       : "---";
-    const temp_for = this._todayForecastTemp(kind === 'max' ? 'entity_forecast_max' : 'entity_forecast_min');
+    const temp_for = this._todayForecastTemp(kind === 'max' ? 'entity_forecast_max' : 'entity_forecast_min', true);
     const units = temp_obs !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     const degree = temp_for !== "---" ? '°' : '';
     return html`
