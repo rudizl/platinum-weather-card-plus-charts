@@ -46,8 +46,8 @@ describe('the pressure trend in the unit of its sensor', () => {
     expect(card('-0.04', 'hPa/h').pressureTrend).toBe('steady');
   });
 
-  it('a trend given in words is read as before', () => {
+  it('a trend given in words: the arrow as before, and -0.2 hPa/h for Sager as for Zambretti', () => {
     expect(card('falling', undefined).pressureTrend).toBe('falling');
-    expect(card('falling', undefined).pressureTrendHpaPerHour).toBeNull();
+    expect(card('falling', undefined).pressureTrendHpaPerHour).toBeCloseTo(-0.2, 6);
   });
 });
