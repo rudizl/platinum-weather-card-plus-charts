@@ -240,12 +240,14 @@ const BASE_HAIL = 1.4; // seconds for one tile of hail
 // The layers, as a template. Lit changes only what differs from the last time, so a number that
 // moves (the sky is thicker, the wind has risen) is a property on an element that stays, and a
 // layer that comes or goes (the rain starts) does not touch the others.
-export function effectsTemplate(plan: EffectPlan, area: EffectsArea): TemplateResult {
+export function effectsTemplate(plan: EffectPlan, area: EffectsArea, background?: string): TemplateResult {
   const cloudOp = round(plan.cloudOpacity * (area === 'card' ? 0.85 : 1)); // over the whole card there is more text
   const rain = plan.rain;
   const snow = plan.snow;
+  // the background the colours are mixed into, once the card has checked that it is a colour (#86)
+  const bg = background ? `;--fx-bg:${background}` : '';
   return html`<div class="fx fx-${area}" aria-hidden="true" data-sky=${plan.sky} data-tint=${plan.tint}
-      ?data-night=${plan.night} ?data-freezing=${plan.freezing} ?data-blizzard=${plan.blizzard} style="--fx-cloud-op:${cloudOp}">
+      ?data-night=${plan.night} ?data-freezing=${plan.freezing} ?data-blizzard=${plan.blizzard} style="--fx-cloud-op:${cloudOp}${bg}">
     <div class="fx-sky"></div>
     ${plan.glow ? html`<div class="fx-glow"></div>` : nothing}
     ${plan.heat ? html`<div class="fx-heat"></div>` : nothing}
@@ -269,6 +271,23 @@ export function effectsTemplate(plan: EffectPlan, area: EffectsArea): TemplateRe
     </div></div>` : nothing}
     ${plan.flash ? html`<div class="fx-flash" style="--flash-peak:${plan.flashPeak}"></div>` : nothing}
   </div>`;
+}
+
+// The colour the clouds, the fog and the tint of the sky are mixed into: the card's background as
+// the theme gives it. color-mix() takes only a colour, and a theme may give the card a gradient or
+// an image (a glass look); then every colour mixed from it is invalid and the clouds are not drawn
+// at all (#86). So the first of the two that is a colour, and a dark grey if neither is.
+export const FX_FALLBACK_BG = '#1c1c1c';
+export function effectsBackground(host: Element): string {
+  let style: CSSStyleDeclaration;
+  try { style = getComputedStyle(host); } catch { return FX_FALLBACK_BG; }
+  const isColour = typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+    ? (v: string) => CSS.supports('color', v) : () => false;
+  for (const name of ['--ha-card-background', '--card-background-color']) {
+    const v = style.getPropertyValue(name).trim();
+    if (v && isColour(v)) return v;
+  }
+  return FX_FALLBACK_BG;
 }
 
 // Markup as a string, for a test or a page that has no use for a template.
