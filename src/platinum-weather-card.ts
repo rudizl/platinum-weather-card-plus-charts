@@ -8,7 +8,7 @@ import { stringComputeStateDisplay } from './compute_state_display';
 //tjl add ifDefined in support of tap action
 import { ifDefined } from "lit/directives/if-defined";
 import { unsafeHTML } from "lit/directives/unsafe-html";
-import { effectPlan, effectsTemplate, applyEffectRates, EFFECTS_CSS, EffectPlan, EffectsArea } from './effects';
+import { effectPlan, effectsTemplate, effectsBackground, applyEffectRates, EFFECTS_CSS, EffectPlan, EffectsArea } from './effects';
 
 //tjl add HassFormatentity state formatting
 //  This is the new method for formatting state data to the user and includes localization from user's profile.
@@ -561,6 +561,7 @@ export class PlatinumWeatherCard extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this._fxBgRead = false; // another view, perhaps another theme
     if (this.hasUpdated && this._config && this.hass) {
       this._subscribeForecastEvents();
       this._subscribeHourly();
@@ -656,6 +657,7 @@ export class PlatinumWeatherCard extends LitElement {
     // the weather behind the card: its speeds are set on the animations already running
     // every layer of the card, not only the first: a layout with more than one would leave the others at the default pace
     if (this._fxPlan) { const plan = this._fxPlan; this.shadowRoot?.querySelectorAll('.fx').forEach((fx) => applyEffectRates(fx, plan)); }
+    if (this._fxPlan) this._readFxBackground();
     if (changedProps.has("_config") || !this._subscribed) {
       this._subscribeForecastEvents();
     }
@@ -4545,7 +4547,28 @@ export class PlatinumWeatherCard extends LitElement {
   }
 
   private _fxLayer(area: EffectsArea): TemplateResult {
-    return this._fxPlan && this._fxArea === area ? effectsTemplate(this._fxPlan, area) : html``;
+    return this._fxPlan && this._fxArea === area ? effectsTemplate(this._fxPlan, area, this._fxBg) : html``;
+  }
+
+  // The card's background as a colour the effects can mix into (#86), read again when the theme
+  // or dark mode changes (a new hass.themes), and when the card is put on a page again (a view
+  // can have its own theme). Not on every update: reading a computed style is not free.
+  private _fxBg: string | undefined;
+  private _fxBgThemes: unknown;
+  private _fxBgRead = false;
+
+  private _readFxBackground(): void {
+    const themes = this.hass?.themes;
+    if (this._fxBgRead && themes === this._fxBgThemes) return;
+    this._fxBgRead = true;
+    this._fxBgThemes = themes;
+    const read = () => {
+      const bg = effectsBackground(this);
+      if (bg !== this._fxBg) { this._fxBg = bg; this.requestUpdate(); }
+    };
+    read();
+    // Home Assistant may put the new theme on the page a moment after the card hears of it
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (this.isConnected) read(); });
   }
 
   // The name the card settles on for the icon: the provider's, then the sun's word on day
