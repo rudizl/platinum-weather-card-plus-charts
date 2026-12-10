@@ -68,7 +68,8 @@ describe('the first screen, as the Settings of Home Assistant', () => {
     expect(rules('.settings-group .row-summary')).toMatch(/font-size:\s*14px/);
     const row = rules('.settings-group > .section-row');
     expect(row).toMatch(/min-height:\s*72px/);
-    expect(row).toMatch(/padding:\s*8px 8px 8px 16px/);
+    expect(row).toMatch(/padding-block:\s*8px/);
+    expect(row).toMatch(/padding-inline:\s*16px 8px/);
     expect(rules('.settings-group > .topic-row')).toMatch(/min-height:\s*72px/);
   });
 
@@ -77,6 +78,33 @@ describe('the first screen, as the Settings of Home Assistant', () => {
     expect(rules('.settings-group')).toMatch(/container-type:\s*inline-size/);
     const narrow = /@container \(max-width: 420px\)\s*\{([\s\S]*?)\}\s*\}/.exec(css())?.[1] ?? '';
     expect(narrow).toMatch(/\.settings-group \.section-icon\s*\{\s*display:\s*none/);
+  });
+
+  it('one rule for the frame, not two', () => {
+    const own = [...css().matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((sel) => sel === '.settings-group');
+    expect(own).toHaveLength(1);
+  });
+
+  it('right to left too: the rules of the first screen name the start and the end, not left and right', () => {
+    // the card speaks Hebrew; a row that starts on the left there is drawn backwards
+    // the rules inside @container too: the wrapper of an at-rule is taken off, so that they read as any other
+    const flat = css().replace(/@container[^{]*\{/g, '');
+    const own = [...flat.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter((m) => /\.settings-group|\.interactions/.test(m[1]));
+    expect(own.length).toBeGreaterThan(5);
+    for (const m of own) {
+      expect(m[2], m[1].trim()).not.toMatch(/(margin|padding|border)-(left|right)\s*:|\b(left|right)\s*:|text-align:\s*(left|right)/);
+      // a shorthand of four sides is left and right in disguise
+      expect(m[2], m[1].trim()).not.toMatch(/(?:^|;|\s)(margin|padding):\s*\S+\s+\S+\s+\S+\s+\S+/);
+    }
+  });
+
+  it('Interactions, under the two frames, has their corners and their room above it', () => {
+    const i = rules('.interactions');
+    expect(i).toMatch(/border-radius:\s*var\(--ha-card-border-radius,\s*12px\)/);
+    // as much as the heading above each frame has
+    expect(i).toMatch(/margin-top:\s*24px/);
+    expect(rules('.topics-heading')).toMatch(/margin:\s*24px/);
   });
 
   it('no list element of Home Assistant in the card', () => {
