@@ -7,6 +7,7 @@ import { makeHass } from './helpers';
 // The first screen of the editor looks like the Settings of Home Assistant (2.7): the sections and the topics each in one frame like a
 // card, a thin line between the rows, the icons of the topics round. It is our own CSS with the theme's variables: no element of
 // Home Assistant's that is not public (ha-navigation-list and the like), which could change under the card with any release.
+// The type keeps the sizes of beta.16 (Руди, 10.12): a title of 14 px over a hint of 12 px, rows of 56 px.
 
 type Editor = HTMLElement & { setConfig: (c: unknown) => void; hass: unknown; updateComplete: Promise<unknown> };
 async function editor(config: Record<string, unknown> = {}) {
@@ -55,29 +56,38 @@ describe('the first screen, as the Settings of Home Assistant', () => {
     expect(rules('.settings-group > .topic-row')).toMatch(/border-bottom:\s*0/);
   });
 
-  it('the icons of the topics are round, 40 px, with an icon of 24 px', () => {
+  it('the icons of the topics are round, 36 px, with an icon of 20 px (40 was heavy in a row of 56)', () => {
     const t = rules('.topic-tile');
     expect(t).toMatch(/border-radius:\s*50%/);
-    expect(t).toMatch(/width:\s*40px/);
-    expect(t).toMatch(/height:\s*40px/);
-    expect(t).toMatch(/--mdc-icon-size:\s*24px/);
+    expect(t).toMatch(/width:\s*36px/);
+    expect(t).toMatch(/height:\s*36px/);
+    expect(t).toMatch(/--mdc-icon-size:\s*20px/);
   });
 
-  it('the type and the room of a list of Home Assistant', () => {
-    expect(rules('.settings-group .section-title')).toMatch(/font-size:\s*16px/);
-    expect(rules('.settings-group .row-summary')).toMatch(/font-size:\s*14px/);
+  it('the type of beta.16: a title of 14 px over a hint of 12 px, for the sections and the topics alike', () => {
+    expect(rules('.settings-group .section-title')).toMatch(/font-size:\s*14px/);
+    expect(rules('.settings-group .row-summary')).toMatch(/font-size:\s*12px/);
+  });
+
+  it('rows of 56 px: the 48 of beta.16, with a little air for the frame and the lines', () => {
     const row = rules('.settings-group > .section-row');
-    expect(row).toMatch(/min-height:\s*72px/);
-    expect(row).toMatch(/padding-block:\s*8px/);
+    expect(row).toMatch(/min-height:\s*56px/);
+    expect(row).toMatch(/padding-block:\s*4px/);
     expect(row).toMatch(/padding-inline:\s*16px 8px/);
-    expect(rules('.settings-group > .topic-row')).toMatch(/min-height:\s*72px/);
+    expect(rules('.settings-group > .topic-row')).toMatch(/min-height:\s*56px/);
   });
 
-  it('on a phone the title of a section keeps its room: the icon of the section goes', () => {
-    // at 390 px, with the icon, „Предупреждения“ and „Дневна прогноза“ were cut
-    expect(rules('.settings-group')).toMatch(/container-type:\s*inline-size/);
-    const narrow = /@container \(max-width: 420px\)\s*\{([\s\S]*?)\}\s*\}/.exec(css())?.[1] ?? '';
-    expect(narrow).toMatch(/\.settings-group \.section-icon\s*\{\s*display:\s*none/);
+  it('the headings over the frames: 14 px, level with the text of the rows (16 px in)', () => {
+    const h = rules('.topics-heading');
+    expect(h).toMatch(/font-size:\s*14px/);
+    expect(h).toMatch(/padding-inline-start:\s*16px/);
+    // no margin at the sides on top of it, or the heading would sit further in than the rows
+    expect(h).toMatch(/margin:\s*24px 0 8px/);
+  });
+
+  it('on a phone the icon of each section stays, as in beta.16', () => {
+    // it was hidden while the titles were 16 px; at 14 px they fit beside it at 390 px
+    expect(css()).not.toMatch(/\.section-icon\s*\{[^}]*display:\s*none/);
   });
 
   it('one rule for the frame, not two', () => {
@@ -90,12 +100,12 @@ describe('the first screen, as the Settings of Home Assistant', () => {
     // the rules inside @container too: the wrapper of an at-rule is taken off, so that they read as any other
     const flat = css().replace(/@container[^{]*\{/g, '');
     const own = [...flat.matchAll(/([^{}]+)\{([^}]*)\}/g)]
-      .filter((m) => /\.settings-group|\.interactions/.test(m[1]));
+      .filter((m) => /\.settings-group|\.interactions|\.topics-heading/.test(m[1]));
     expect(own.length).toBeGreaterThan(5);
     for (const m of own) {
       expect(m[2], m[1].trim()).not.toMatch(/(margin|padding|border)-(left|right)\s*:|\b(left|right)\s*:|text-align:\s*(left|right)/);
       // a shorthand of four sides is left and right in disguise
-      expect(m[2], m[1].trim()).not.toMatch(/(?:^|;|\s)(margin|padding):\s*\S+\s+\S+\s+\S+\s+\S+/);
+      expect(m[2], m[1].trim()).not.toMatch(/(?:^|;|\s)(margin|padding):[ \t]*[^;\s]+[ \t]+[^;\s]+[ \t]+[^;\s]+[ \t]+[^;\s]+[ \t]*(?:;|$)/m);
     }
   });
 

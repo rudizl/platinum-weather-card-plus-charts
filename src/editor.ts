@@ -3052,17 +3052,17 @@ get _forecast_type(): string {
       color: var(--primary-color);
       background: color-mix(in srgb, var(--primary-color) 16%, transparent);
     }
-    /* round, as the icons of the Settings of Home Assistant */
+    /* round, as the icons of the Settings of Home Assistant; 36 px, as 40 was heavy in a row of 56 */
     .topic-tile {
       flex: none;
-      width: 40px;
-      height: 40px;
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
       color: #fff;
-      --mdc-icon-size: 24px;
+      --mdc-icon-size: 20px;
       background: #67758a;
     }
     .topic-row[data-topic="topic_appearance"] .topic-tile { background: #d9694f; }
@@ -3442,47 +3442,43 @@ get _forecast_type(): string {
       visibility: visible
     }
     /* The first screen as the Settings of Home Assistant draw a list (2.7): each group in one frame like a card, a thin line between its
-       rows, a round icon in colour, a title of 16 px over a hint of 14 px. Our own rules with the theme's variables, no element of HA's. */
+       rows, a round icon in colour. The type keeps the sizes of beta.16 (a title of 14 px over a hint of 12 px), with a little more air
+       around it than the 48 px of then, for the frame and the lines. Our own rules with the theme's variables, no element of HA's. */
     .topics-heading {
       font-size: 14px;
       font-weight: 500;
       letter-spacing: normal;
       text-transform: none;
-      margin: 24px 4px 8px;
+      margin: 24px 0 8px;
+      /* level with the start of the rows in the frame under it */
+      padding-inline-start: 16px;
     }
     .settings-group {
       background: var(--ha-card-background, var(--card-background-color, #fff));
       border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
       border-radius: var(--ha-card-border-radius, 12px);
       overflow: hidden;
-      container-type: inline-size;
     }
     .settings-group > .section-row,
     .settings-group > .topic-row {
       box-sizing: border-box;
-      min-height: 72px;
+      min-height: 56px;
       /* logical sides: in Hebrew the row starts on the right */
-      padding-block: 8px;
+      padding-block: 4px;
       padding-inline: 16px 8px;
     }
     .settings-group > * + * {
       border-top: 1px solid var(--divider-color, #e0e0e0);
     }
     .settings-group .section-title {
-      font-size: 16px;
+      font-size: 14px;
       font-weight: 400;
-      line-height: 24px;
+      line-height: 20px;
       margin-inline-start: 0;
     }
-    /* On a phone the three buttons leave a title of 16 px too little room („Предупреждения“ was cut): the icon of a section goes, the
-       switch beside it says enough, and the row starts nearer the frame. */
-    @container (max-width: 420px) {
-      .settings-group > .section-row { padding-inline-start: 12px; }
-      .settings-group .section-icon { display: none; }
-    }
     .settings-group .row-summary {
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 12px;
+      line-height: 16px;
     }
     .settings-group > .topic-row {
       gap: 16px;
