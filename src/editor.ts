@@ -2752,6 +2752,7 @@ get _forecast_type(): string {
   private _topicRows(): TemplateResult {
     return html`
       <div class="topics-heading">${this._t('topics_heading')}</div>
+      <div class="settings-group">
       ${WeatherCardEditor._TOPICS.map(([id, icon]) => html`
         <button class="topic-row" .value=${id} data-topic=${id} @click=${this._editSubmenu}>
           <span class="topic-tile"><ha-icon icon=${icon}></ha-icon></span>
@@ -2761,6 +2762,7 @@ get _forecast_type(): string {
           </div>
           <ha-icon class="topic-chevron" icon="mdi:chevron-right"></ha-icon>
         </button>`)}
+      </div>
     `;
   }
 
@@ -2788,13 +2790,16 @@ get _forecast_type(): string {
 
     htmlConfig.push(this._whatsNew());
     htmlConfig.push(html`<div class="topics-heading">${this._t('sections_heading')}</div>`);
+    // the sections in one frame, as a list of the settings of Home Assistant is
+    const sectionRows: TemplateResult[] = [];
     slots.forEach((slot, index) => {
-      htmlConfig.push(this.getConfigBlock(slot, index === 0, index + 1 === slots.length));
+      sectionRows.push(this.getConfigBlock(slot, index === 0, index + 1 === slots.length));
       // Directly beneath the forecast it belongs to, rather than at the end of the list where nobody would look for it.
       if (slot === 'daily_forecast') {
-        htmlConfig.push(this.getConfigBlock('hourly_forecast', false, false));
+        sectionRows.push(this.getConfigBlock('hourly_forecast', false, false));
       }
     });
+    htmlConfig.push(html`<div class="settings-group">${sectionRows}</div>`);
     htmlConfig.push(this._topicRows());
     // As in the cards of Home Assistant: what a tap does is not how the card looks, and comes last.
     htmlConfig.push(html`
@@ -3047,17 +3052,17 @@ get _forecast_type(): string {
       color: var(--primary-color);
       background: color-mix(in srgb, var(--primary-color) 16%, transparent);
     }
+    /* round, as the icons of the Settings of Home Assistant */
     .topic-tile {
       flex: none;
-      width: 34px;
-      height: 34px;
-      margin-right: 6px;
-      border-radius: 9px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
       color: #fff;
-      --mdc-icon-size: 20px;
+      --mdc-icon-size: 24px;
       background: #67758a;
     }
     .topic-row[data-topic="topic_appearance"] .topic-tile { background: #d9694f; }
@@ -3433,6 +3438,60 @@ get _forecast_type(): string {
       }
     .condition_icon:hover .condition_icon_big {
       visibility: visible
+    }
+    /* The first screen as the Settings of Home Assistant draw a list (2.7): each group in one frame like a card, a thin line between its
+       rows, a round icon in colour, a title of 16 px over a hint of 14 px. Our own rules with the theme's variables, no element of HA's. */
+    .topics-heading {
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: normal;
+      text-transform: none;
+      margin: 24px 4px 8px;
+    }
+    .settings-group {
+      background: var(--ha-card-background, var(--card-background-color, #fff));
+      border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+      border-radius: var(--ha-card-border-radius, 12px);
+      overflow: hidden;
+    }
+    .settings-group > .section-row,
+    .settings-group > .topic-row {
+      box-sizing: border-box;
+      min-height: 72px;
+      padding: 8px 8px 8px 16px;
+    }
+    .settings-group > * + * {
+      border-top: 1px solid var(--divider-color, #e0e0e0);
+    }
+    .settings-group .section-title {
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 24px;
+      margin-left: 0;
+    }
+    .settings-group {
+      container-type: inline-size;
+    }
+    /* On a phone the three buttons leave a title of 16 px too little room („Предупреждения“ was cut): the icon of a section goes, the
+       switch beside it says enough, and the row starts nearer the frame. */
+    @container (max-width: 420px) {
+      .settings-group > .section-row { padding-left: 12px; }
+      .settings-group .section-icon { display: none; }
+    }
+    .settings-group .row-summary {
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .settings-group > .topic-row {
+      gap: 16px;
+      border-bottom: 0;
+    }
+    .settings-group > .topic-row:hover {
+      background: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+    }
+    .settings-group > .topic-row:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
     }
   `;
 }

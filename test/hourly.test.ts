@@ -151,7 +151,7 @@ describe('the two views share one section', () => {
     // to open that pencil and scroll. It is its own row now, pushed directly
     // after the daily forecast rather than at the end of the list.
     expect(editor).toMatch(/case 'hourly_forecast':/);
-    expect(editor).toMatch(/if \(slot === 'daily_forecast'\) \{\s*\n\s*htmlConfig\.push\(this\.getConfigBlock\('hourly_forecast'/);
+    expect(editor).toMatch(/if \(slot === 'daily_forecast'\) \{\s*\n\s*(?:htmlConfig|sectionRows)\.push\(this\.getConfigBlock\('hourly_forecast'/);
     // and a page of its own, as every section has (2.7)
     expect(editor).toMatch(/section_hourly_forecast: \['hourly_heading'/);
   });
