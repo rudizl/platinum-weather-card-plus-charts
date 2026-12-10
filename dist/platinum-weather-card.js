@@ -2808,9 +2808,11 @@ const _t=t=>e=>"function"==typeof e?((t,e)=>(customElements.define(t,e),e))(t,e)
       font-weight: 500;
       margin-left: 4px;
     }
+    /* under the two frames of the first screen: the same room above it and the same corners */
     .interactions {
       display: block;
-      margin-top: 18px;
+      margin-top: 24px;
+      border-radius: var(--ha-card-border-radius, 12px);
     }
     .toggle-row.disabled {
       opacity: 0.55;
@@ -3100,12 +3102,15 @@ const _t=t=>e=>"function"==typeof e?((t,e)=>(customElements.define(t,e),e))(t,e)
       border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
       border-radius: var(--ha-card-border-radius, 12px);
       overflow: hidden;
+      container-type: inline-size;
     }
     .settings-group > .section-row,
     .settings-group > .topic-row {
       box-sizing: border-box;
       min-height: 72px;
-      padding: 8px 8px 8px 16px;
+      /* logical sides: in Hebrew the row starts on the right */
+      padding-block: 8px;
+      padding-inline: 16px 8px;
     }
     .settings-group > * + * {
       border-top: 1px solid var(--divider-color, #e0e0e0);
@@ -3114,15 +3119,12 @@ const _t=t=>e=>"function"==typeof e?((t,e)=>(customElements.define(t,e),e))(t,e)
       font-size: 16px;
       font-weight: 400;
       line-height: 24px;
-      margin-left: 0;
-    }
-    .settings-group {
-      container-type: inline-size;
+      margin-inline-start: 0;
     }
     /* On a phone the three buttons leave a title of 16 px too little room („Предупреждения“ was cut): the icon of a section goes, the
        switch beside it says enough, and the row starts nearer the frame. */
     @container (max-width: 420px) {
-      .settings-group > .section-row { padding-left: 12px; }
+      .settings-group > .section-row { padding-inline-start: 12px; }
       .settings-group .section-icon { display: none; }
     }
     .settings-group .row-summary {
