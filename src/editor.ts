@@ -44,33 +44,13 @@ export class WeatherCardEditor extends LitElement implements LovelaceCardEditor 
   private _config_version = 8;
 
   public setConfig(config: WeatherCardConfig): void {
-    this._config = config;
-    let changed = false;
-    if (this._section_order === null) {
-      this._config = {
-        ...this._config,
-        ['section_order']: sectionNames,
-      }
-      changed = true;
-    } else {
-      // check for extra entries
-      this._config.section_order.forEach((section: sectionType) => {
-        if (!(sectionNames.includes(section))) {
-          const idx = this._config?.section_order.indexOf(section);
-          if (idx !== undefined && idx !== -1) {
-            this._config?.section_order.splice(idx, 1);
-          }
-          changed = true;
-        }
-      });
-      // check for missing entries
-      sectionNames.forEach((section: sectionType) => {
-        if (this._config && !(this._config.section_order.includes(section))) {
-          this._config.section_order.push(section);
-          changed = true;
-        }
-      });
-    }
+    // Home Assistant hands over a frozen configuration, all the way down (#92): nothing here writes into it. A section_order of the card's
+    // sections, each once, is a new array in a new object; the one given is only read.
+    const given: unknown[] = Array.isArray(config.section_order) ? config.section_order : [];
+    const order = given.filter((s): s is sectionType => (sectionNames as unknown[]).includes(s));
+    for (const section of sectionNames as sectionType[]) if (!order.includes(section)) order.push(section);
+    const changed = !Array.isArray(config.section_order) || order.length !== given.length || order.some((s, i) => s !== given[i]);
+    this._config = changed ? { ...config, section_order: order } : config;
 
     if (changed) {
       fireEvent(this, 'config-changed', { config: this.sortObjectByKeys(this._config) });
@@ -2955,6 +2935,8 @@ get _forecast_type(): string {
     }
     if (target.configValue) {
       if (target.value === '' || target.value === null) {
+        // a copy: the configuration may be the frozen one Home Assistant gave (#92)
+        this._config = { ...this._config };
         delete this._config[target.configValue];
       } else {
         this._config = {
