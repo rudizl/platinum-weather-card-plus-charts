@@ -4957,6 +4957,7 @@ export class PlatinumWeatherCard extends LitElement {
       case 'heavy_showers':
       case 'heavy_shower':
       case 'pouring': return this.iconHeavyShowers;
+      case 'cyclone': // the Bureau of Meteorology's word for it
       case 'tropical-cyclone':
       case 'tropical_cyclone':
       case 'tropicalcyclone': return this.iconCyclone;
