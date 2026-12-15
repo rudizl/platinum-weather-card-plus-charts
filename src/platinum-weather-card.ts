@@ -4946,6 +4946,7 @@ export class PlatinumWeatherCard extends LitElement {
       case 'snowy_rainy':
       case 'snowyrainy': return this.iconSnowRain;
       case 'storm':
+      case 'storms': // the Bureau of Meteorology's plural (#95)
       case 'stormy': return this.iconStorm;
       case 'light-showers':
       case 'light-shower':
@@ -4972,7 +4973,8 @@ export class PlatinumWeatherCard extends LitElement {
       case 'lightning':
       case 'lightning-rainy':
       case 'lightning_rainy':
-      case 'thunderstorm': return this.iconLightning;
+      case 'thunderstorm':
+      case 'thunderstorms': return this.iconLightning;
       case 'windy-variant':
       case 'windy_variant': return this.iconWindyVariant;
     }
