@@ -362,8 +362,8 @@ Up to 8 rows of data in 2 columns. The required entities update dynamically base
 | `forecast_min` | Today's forecast minimum | Forecast Min 1°C |
 | `temp_next` | Next min or max | Overnight Min 4°C |
 | `temp_following` | Following min or max | Tomorrow's Max 20°C |
-| `temp_maximums` | Observed and forecast max | Obs Max 15°C (Fore 19°C) |
-| `temp_minimums` | Observed and forecast min | Obs Min 13°C (Fore 1°C) |
+| `temp_maximums` | Observed and forecast max | Max 15°C (19°) |
+| `temp_minimums` | Observed and forecast min | Min 13°C (1°) |
 | `sun_next` | Next sunrise or sunset | 7:10pm |
 | `sun_following` | Following sunrise or sunset | Mon 6:35am |
 | `moon` | Moon phase with dynamic icon and translated name | Растяща луна |
