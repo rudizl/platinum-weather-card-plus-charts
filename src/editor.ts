@@ -2809,13 +2809,22 @@ get _forecast_type(): string {
     this._helpers = await (window as any).loadCardHelpers();
   }
 
+  // Whether a change would leave the configuration as it is. It looks at the configuration itself, where an empty field and a missing key
+  // are the same: comparing only with the field's getter let a cleared picker through as "no change" when the field had no getter (an
+  // undefined value against the undefined of a missing getter), so clearing it saved nothing (#99). A field with a getter also skips the
+  // value its getter shows for a missing key, as it always did, so a control that reports its shown default writes nothing.
+  private _unchanged(key: string, value: unknown): boolean {
+    if (((this._config as Record<string, unknown>)[key] ?? '') === (value ?? '')) return true;
+    return `_${key}` in this && this[`_${key}`] === value;
+  }
+
   private _valueChangedPicker(ev): void {
     if (!this._config || !this.hass) {
       return;
     }
     const target = ev.target;
     const value = ev.detail.value;
-    if (this[`_${target.configValue}`] === value) {
+    if (this._unchanged(target.configValue, value)) {
       return;
     }
     if (target.configValue) {
@@ -2907,7 +2916,7 @@ get _forecast_type(): string {
     const target = ev.target;
     // ha-select fires value-changed with ev.detail.value; inputs use target.value
     const value = ev.detail?.value !== undefined ? ev.detail.value : (target.checked !== undefined ? target.checked : target.value);
-    if (this[`_${target.configValue}`] === value) {
+    if (this._unchanged(target.configValue, value)) {
       return;
     }
     if (target.configValue) {
@@ -2930,7 +2939,7 @@ get _forecast_type(): string {
       return;
     }
     const target = ev.target;
-    if (this[`_${target.configValue}`] === target.value) {
+    if (this._unchanged(target.configValue, target.value)) {
       return;
     }
     if (target.configValue) {
