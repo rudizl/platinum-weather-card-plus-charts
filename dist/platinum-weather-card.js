@@ -898,6 +898,8 @@ const _t=t=>e=>"function"==typeof e?((t,e)=>(customElements.define(t,e),e))(t,e)
         width: 100%;
         align-items: center;
         display: flex;
+        /* a column, so the details sit under the forecast and not glued to its end (#102) */
+        flex-direction: column;
         justify-content: center;
         line-height: 25px;
         margin-left: -40px;
