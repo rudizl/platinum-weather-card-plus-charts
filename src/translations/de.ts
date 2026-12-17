@@ -418,7 +418,7 @@ const de: Translation = {
     "comfort_muggy": "Schwül",
     "comfort_heavy": "Drückend",
     "rain_rate": "Regenrate",
-    "rain_rate_compact": "Rate",
+    "rain_rate_compact": "Regen",
     "uv_index": "UV-Index",
     "icons_not_loaded": "Die Symbole wurden nicht geladen ({file}). Installiere die Karte neu oder lade die Seite neu.",
     "air_good": "Gut",
