@@ -3561,14 +3561,15 @@ export class PlatinumWeatherCard extends LitElement {
     const speed = this._config.entity_wind_speed ? html`<div class="slot-text">${this.currentWindSpeed}</div>${units}&nbsp;` : "";
     // supplied by the card, and the provider gives no gusts: no "(Gust ---)", the way a missing feels-like leaves no line
     const noGusts = this._impliedKeys.has('entity_wind_gust') && this.currentWindGust === '---';
-    const gust = this._config.entity_wind_gust && this._config.option_show_gust_in_wind !== false && !noGusts ? html`<div class="slot-text">(${this.localeTextGust} ${this.currentWindGust}</div>${units})` : "";
+    // the gust is one piece, and the texts wrap after the icon (#107): in a narrow card it was cut off, "SSW 2km/h (Gu"
+    const gust = this._config.entity_wind_gust && this._config.option_show_gust_in_wind !== false && !noGusts ? html`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust} ${this.currentWindGust}</div>${units})</span>` : "";
     return html`
       <li data-slot="wind">
         <div class="slot">
           <div class="slot-icon">
             ${this._windIcon('mdi:weather-windy', this._config.option_wind_bearing_icon)}
           </div>
-          ${beaufort}${bearing}${speed}${gust}
+          <span class="slot-wrap">${beaufort}${bearing}${speed}${gust}</span>
         </div>
       </li>
     `;
@@ -3595,14 +3596,14 @@ export class PlatinumWeatherCard extends LitElement {
     const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>` : "";
     const units = html`<div class="slot-text unit">Kt</div>`;
     const speed = this._config.entity_wind_speed_kt ? html`<div class="slot-text">${this.currentWindSpeedKt}</div>${units}&nbsp;` : "";
-    const gust = this._config.entity_wind_gust_kt ? html`<div class="slot-text">(${this.localeTextGust} ${this.currentWindGustKt}</div>${units})` : "";
+    const gust = this._config.entity_wind_gust_kt ? html`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust} ${this.currentWindGustKt}</div>${units})</span>` : "";
     return html`
       <li data-slot="wind_kt">
         <div class="slot">
           <div class="slot-icon">
             <ha-icon icon="mdi:weather-windy"></ha-icon>
           </div>
-          ${beaufort}${bearing}${speed}${gust}
+          <span class="slot-wrap">${beaufort}${bearing}${speed}${gust}</span>
         </div>
       </li>
     `;
@@ -5701,6 +5702,26 @@ export class PlatinumWeatherCard extends LitElement {
         align-items: center;
         min-width: 0;
         width: 100%;
+      }
+      /* the texts of the wind after its icon: they wrap, and the gust goes whole to a second line when the column is too narrow (#107) */
+      .slot-list .slot-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        min-width: 0;
+      }
+      .slot-list .slot-gust {
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+      }
+      /* a wind slot that wraps grows by its second line instead of running into the next slot */
+      .slot-list li[data-slot="wind"], .slot-list li[data-slot="wind_kt"] {
+        height: auto;
+        min-height: 24px;
+      }
+      .slot-list li[data-slot="wind"] .slot-wrap, .slot-list li[data-slot="wind_kt"] .slot-wrap {
+        line-height: 22px;
       }
       .overview-tappable {
         cursor: pointer;
