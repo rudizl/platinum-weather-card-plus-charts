@@ -1496,11 +1496,11 @@ export class PlatinumWeatherCard extends LitElement {
           posData = this._getForecastPropFromWeather(this.forecast1, forecastDate, 'precipitation');
         }
       //const posData = this._getForecastPropFromWeather(this.hass.states[posEntity].attributes.forecast, forecastDate, 'precipitation');
-        pos = posEntity ? html`<li class="f-slot-horiz-text"><span><div class="pos">${this.hass.states[posEntity] && posData !== undefined ? posData : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></span></li>` : html``;
+        pos = posEntity ? html`<li class="f-slot-horiz-text"><span><div class="pos">${this.hass.states[posEntity] && posData !== undefined ? this._localNumber(posData) : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></span></li>` : html``;
       } else {
         start = this._config.entity_pos_1 ? this._config.entity_pos_1.match(/(\d+)(?!.*\d)/g) : false;
         const posEntity = start && this._config.entity_pos_1 ? this._config.entity_pos_1.replace(/(\d+)(?!.*\d)/g, String(Number(start) + i)) : undefined;
-        pos = start ? html`<li class="f-slot-horiz-text"><span><div class="pos">${posEntity && this.hass.states[posEntity] ? this.hass.states[posEntity].state : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></span></li>` : html``;
+        pos = start ? html`<li class="f-slot-horiz-text"><span><div class="pos">${posEntity && this.hass.states[posEntity] ? this._localNumber(this.hass.states[posEntity].state) : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></span></li>` : html``;
       }
       if (this._config.entity_summary_1?.match('^weather.')) {
         const tooltipEntity = this._config.entity_summary_1;
@@ -1714,13 +1714,13 @@ export class PlatinumWeatherCard extends LitElement {
         }
       //const posData = this._getForecastPropFromWeather(this.hass.states[posEntity].attributes.forecast, forecastDate, 'precipitation');
         pos = posEntity ? html`<div class="f-slot-vert"><div class="f-label">Possible rain </div>
-        <div class="pos">${this.hass.states[posEntity] && posData !== undefined ? posData : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></div>` : html``;
+        <div class="pos">${this.hass.states[posEntity] && posData !== undefined ? this._localNumber(posData) : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></div>` : html``;
       } else {
         start = this._config.entity_pos_1 ? this._config.entity_pos_1.match(/(\d+)(?!.*\d)/g) : false;
         const posEntity = start && this._config.entity_pos_1 ? this._config.entity_pos_1.replace(/(\d+)(?!.*\d)/g, String(Number(start) + i)) : undefined;
         pos = start ? html`
           <div class="f-slot-vert"><div class="f-label">Possible rain </div>
-          <div class="pos">${posEntity && this.hass.states[posEntity] ? this.hass.states[posEntity].state : "---"}</div>
+          <div class="pos">${posEntity && this.hass.states[posEntity] ? this._localNumber(this.hass.states[posEntity].state) : "---"}</div>
           <div class="unit">${this.getUOM('precipitation')}</div></div>` : html``;
       }
 
@@ -1933,7 +1933,7 @@ export class PlatinumWeatherCard extends LitElement {
       rows += `<div class="fcasttooltiptext" style="color:#fff;margin-top:2px;"><b style="color:#ef5350;">↑ ${Math.round(maxT)}°</b>&nbsp;&nbsp;<b style="color:#90caf9;">↓ ${usable(minT) ? Math.round(minT) + '°' : '---'}</b></div>`;
     }
     if (usable(precip) && precip > 0) {
-      rows += `<div class="fcasttooltiptext" style="color:#fff;">💧 ${precip.toFixed(1)} ${esc(this._localizeUnit(uomPrecip))}</div>`;
+      rows += `<div class="fcasttooltiptext" style="color:#fff;">💧 ${this._localNumber(precip, 1)} ${esc(this._localizeUnit(uomPrecip))}</div>`;
     }
     if (windSpeed !== undefined && windSpeed !== null) {
       const arrow = windBearDeg !== null && windBearDeg !== undefined && isFinite(Number(windBearDeg))
@@ -2230,7 +2230,7 @@ export class PlatinumWeatherCard extends LitElement {
         if (d.precip > 0) {
           const bH    = Math.max((d.precip / pMax) * maxBarH, 2);
           const bTop  = tempH - bH;
-          const label = (this.constructor as typeof PlatinumWeatherCard)._escapeHtml((d.precip % 1 === 0 ? String(d.precip) : d.precip.toFixed(1)) + ' ' + _precipUnit);
+          const label = (this.constructor as typeof PlatinumWeatherCard)._escapeHtml(this._localNumber(d.precip, d.precip % 1 === 0 ? 0 : 1) + ' ' + _precipUnit);
           // Bar behind everything (z-index 0), rising from bottom of temp area
           colHtml = `<div style="position:absolute;top:${bTop}px;left:0;right:0;height:${bH}px;background:rgba(151,230,255,0.50);border-radius:2px 2px 0 0;z-index:0;"></div>` + colHtml;
           // Label centered ON the baseline
@@ -2669,6 +2669,17 @@ export class PlatinumWeatherCard extends LitElement {
     return this._getForecastPropFromWeather(f, new Date(f[0].datetime), prop);
   }
 
+  // A number from a sensor state or a forecast, written with the decimal mark of the card's language and as many decimals as it came
+  // with (#104): the precipitation was shown as the sensor gave it, "0.0" beside "7,3" in German, French or Bulgarian. Anything
+  // that is no number ("---") is left as it is.
+  private _localNumber(value: unknown, decimals?: number): string {
+    const text = String(value ?? '').trim();
+    const n = Number(text);
+    if (text === '' || !isFinite(n)) return text;
+    const d = decimals ?? Math.min((text.split('.')[1] ?? '').replace(/\D.*$/, '').length, 6);
+    return n.toLocaleString(this.locale || navigator.language, { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
   get slotPopForecast(): TemplateResult {
     //tjl use new forecast subscribe method below
     const forecast_pop = this._firstDayProp('precipitation_probability');
@@ -2699,7 +2710,7 @@ export class PlatinumWeatherCard extends LitElement {
             <ha-icon icon="mdi:weather-rainy"></ha-icon>
           </div>
           <div class="slot-text pop-text">${pop}</div>${pop_units}<div class="slot-text">&nbsp;</div>
-          <div class="slot-text pop-text-today">${pos}</div>${pos_units}
+          <div class="slot-text pop-text-today">${this._localNumber(pos)}</div>${pos_units}
         </div>
       </li>
     `;
@@ -2754,7 +2765,7 @@ export class PlatinumWeatherCard extends LitElement {
         <div class="slot">
           <div class="slot-icon">
             <ha-icon icon="mdi:weather-rainy"></ha-icon>
-          </div>${this.localeTextPosToday}&nbsp;<div class="slot-text possible_today-text">${pos}</div>${units}
+          </div>${this.localeTextPosToday}&nbsp;<div class="slot-text possible_today-text">${this._localNumber(pos)}</div>${units}
         </div>
       </li>
     `;
@@ -2779,7 +2790,7 @@ export class PlatinumWeatherCard extends LitElement {
         <div class="slot">
           <div class="slot-icon">
             <ha-icon icon="mdi:weather-rainy"></ha-icon>
-          </div>${this.localeTextPosTomorrow}&nbsp;<div class="slot-text possible_tomorrow-text">${pos}</div>${units}
+          </div>${this.localeTextPosTomorrow}&nbsp;<div class="slot-text possible_tomorrow-text">${this._localNumber(pos)}</div>${units}
         </div>
       </li>
     `;
@@ -3550,14 +3561,15 @@ export class PlatinumWeatherCard extends LitElement {
     const speed = this._config.entity_wind_speed ? html`<div class="slot-text">${this.currentWindSpeed}</div>${units}&nbsp;` : "";
     // supplied by the card, and the provider gives no gusts: no "(Gust ---)", the way a missing feels-like leaves no line
     const noGusts = this._impliedKeys.has('entity_wind_gust') && this.currentWindGust === '---';
-    const gust = this._config.entity_wind_gust && this._config.option_show_gust_in_wind !== false && !noGusts ? html`<div class="slot-text">(${this.localeTextGust} ${this.currentWindGust}</div>${units})` : "";
+    // the gust is one piece, and the texts wrap after the icon (#107): in a narrow card it was cut off, "SSW 2km/h (Gu"
+    const gust = this._config.entity_wind_gust && this._config.option_show_gust_in_wind !== false && !noGusts ? html`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust} ${this.currentWindGust}</div>${units})</span>` : "";
     return html`
       <li data-slot="wind">
         <div class="slot">
           <div class="slot-icon">
             ${this._windIcon('mdi:weather-windy', this._config.option_wind_bearing_icon)}
           </div>
-          ${beaufort}${bearing}${speed}${gust}
+          <span class="slot-wrap">${beaufort}${bearing}${speed}${gust}</span>
         </div>
       </li>
     `;
@@ -3584,14 +3596,14 @@ export class PlatinumWeatherCard extends LitElement {
     const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>` : "";
     const units = html`<div class="slot-text unit">Kt</div>`;
     const speed = this._config.entity_wind_speed_kt ? html`<div class="slot-text">${this.currentWindSpeedKt}</div>${units}&nbsp;` : "";
-    const gust = this._config.entity_wind_gust_kt ? html`<div class="slot-text">(${this.localeTextGust} ${this.currentWindGustKt}</div>${units})` : "";
+    const gust = this._config.entity_wind_gust_kt ? html`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust} ${this.currentWindGustKt}</div>${units})</span>` : "";
     return html`
       <li data-slot="wind_kt">
         <div class="slot">
           <div class="slot-icon">
             <ha-icon icon="mdi:weather-windy"></ha-icon>
           </div>
-          ${beaufort}${bearing}${speed}${gust}
+          <span class="slot-wrap">${beaufort}${bearing}${speed}${gust}</span>
         </div>
       </li>
     `;
@@ -4333,8 +4345,9 @@ export class PlatinumWeatherCard extends LitElement {
         nextSunRise = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_rising).toLocaleTimeString(this.locale, { hour: '2-digit', minute: '2-digit', hour12: false }) : "";
         break;
       case 'system':
-        nextSunSet = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_setting).toLocaleTimeString(navigator.language, { timeStyle: 'short' } as Intl.DateTimeFormatOptions).replace(" am", "am").replace(" pm", "pm") : "";
-        nextSunRise = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_rising).toLocaleTimeString(navigator.language, { timeStyle: 'short' } as Intl.DateTimeFormatOptions).replace(" am", "am").replace(" pm", "pm") : "";
+        // the language of the card, as the time of the update has it (#104): the browser's language gave 4:35 PM on a German card
+        nextSunSet = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_setting).toLocaleTimeString(this.locale || navigator.language, { timeStyle: 'short' } as Intl.DateTimeFormatOptions).replace(" am", "am").replace(" pm", "pm") : "";
+        nextSunRise = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_rising).toLocaleTimeString(this.locale || navigator.language, { timeStyle: 'short' } as Intl.DateTimeFormatOptions).replace(" am", "am").replace(" pm", "pm") : "";
         break;
     }
     if ((this._config.entity_sun) && (this.hass.states[this._config.entity_sun] !== undefined)) {
@@ -5499,6 +5512,8 @@ export class PlatinumWeatherCard extends LitElement {
         width: 100%;
         align-items: center;
         display: flex;
+        /* a column, so the details sit under the forecast and not glued to its end (#102) */
+        flex-direction: column;
         justify-content: center;
         line-height: 25px;
         margin-left: -40px;
@@ -5687,6 +5702,26 @@ export class PlatinumWeatherCard extends LitElement {
         align-items: center;
         min-width: 0;
         width: 100%;
+      }
+      /* the texts of the wind after its icon: they wrap, and the gust goes whole to a second line when the column is too narrow (#107) */
+      .slot-list .slot-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        min-width: 0;
+      }
+      .slot-list .slot-gust {
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+      }
+      /* a wind slot that wraps grows by its second line instead of running into the next slot */
+      .slot-list li[data-slot="wind"], .slot-list li[data-slot="wind_kt"] {
+        height: auto;
+        min-height: 24px;
+      }
+      .slot-list li[data-slot="wind"] .slot-wrap, .slot-list li[data-slot="wind_kt"] .slot-wrap {
+        line-height: 22px;
       }
       .overview-tappable {
         cursor: pointer;
