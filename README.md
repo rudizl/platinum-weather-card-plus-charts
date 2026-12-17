@@ -383,7 +383,7 @@ Up to 8 rows of data in 2 columns. The required entities update dynamically base
 | `temp_minimums` | Observed and forecast min | Min 13°C (1°) |
 | `sun_next` | Next sunrise or sunset | 7:10pm |
 | `sun_following` | Following sunrise or sunset | Mon 6:35am |
-| `moon` | Moon phase with dynamic icon and translated name | Растяща луна |
+| `moon` | Moon phase with dynamic icon and translated name | Waxing crescent |
 | `cloud_cover` | Cloud cover measured from a pyranometer, daylight only | Cloud 24% |
 | `pop` | Chance of rain | 10% |
 | `popforecast` | Rainfall forecast | 10% - 3 to 6mm |
