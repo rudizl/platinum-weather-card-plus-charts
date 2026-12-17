@@ -230,8 +230,9 @@ describe('what the README says of it', () => {
     expect(readme).toMatch(/\|\s*`photoreal`\s*\|/);
     expect(readme).toMatch(/`photoreal`/);
   });
-  it('says plainly that the pictures were made with an AI, and that the licence is still to be settled', () => {
+  it('says plainly that the pictures were made with an AI, and that they are under the MIT licence', () => {
     expect(readme).toMatch(/generated with .*Gemini/i);
-    expect(readme).toMatch(/licen[cs]e.*(review|settled|decided)/i);
+    expect(readme).toMatch(/under the MIT licen[cs]e/i);
+    expect(readme).not.toMatch(/not settled yet|licen[cs]e terms are to be reviewed/i);
   });
 });
