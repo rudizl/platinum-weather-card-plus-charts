@@ -6,7 +6,10 @@ import { makeHass, baseConfig, renderCard, forgetSharedState } from './helpers';
 
 // #107: in a narrow card the wind slot was cut off at the edge of its column, "SSW 2km/h (Gu", and the card offered under Add to
 // dashboard, By entity, is narrow. The slot was one flex row that never wrapped. Its texts are in a box that wraps now, after the icon,
-// and the gust is one piece in it, so it goes whole to a second line. jsdom does not lay out: the test reads the rules and the markup.
+// and the gust goes whole to a second line. In a card of 6 columns (245 px) even a line of its own was too narrow for "(Пориви 7km/h)", so it
+// was cut off on the second line, and a space after the speed went to a line of its own, which left the icon alone between two lines of
+// text. The gust breaks once now, after its label, the figure and its unit staying together, and the spaces are a column gap, which is
+// only there between two pieces on one line. jsdom does not lay out: the test reads the rules and the markup.
 
 const card = readFileSync(join(__dirname, '..', 'src', 'platinum-weather-card.ts'), 'utf8');
 const rule = (sel: string): string => {
@@ -21,10 +24,16 @@ async function wind(slot: string, extra: Record<string, unknown>, states: Record
 
 describe('the wind slot in a narrow card (#107)', () => {
   beforeEach(() => forgetSharedState());
-  it('the texts wrap after the icon, and the gust does not break', () => {
+  it('the texts wrap after the icon; the gust breaks only after its label, and never past its line', () => {
     expect(rule('.slot-list .slot-wrap')).toMatch(/flex-wrap:\s*wrap/);
     expect(rule('.slot-list .slot-wrap')).toMatch(/min-width:\s*0/);
-    expect(rule('.slot-list .slot-gust')).toMatch(/white-space:\s*nowrap/);
+    expect(rule('.slot-list .slot-wrap')).toMatch(/column-gap:/);
+    expect(rule('.slot-list .slot-gust')).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule('.slot-list .slot-gust')).toMatch(/max-width:\s*100%/);
+    expect(rule('.slot-list .slot-piece')).toMatch(/white-space:\s*nowrap/);
+  });
+  it('the icon stays by the first line of a wind slot that wraps', () => {
+    expect(rule('.slot-list li[data-slot="wind"] .slot, .slot-list li[data-slot="wind_kt"] .slot')).toMatch(/align-items:\s*flex-start/);
   });
   it('a wind slot that wraps grows, instead of running into the next slot (the rows are 24 px high)', () => {
     const r = rule('.slot-list li[data-slot="wind"], .slot-list li[data-slot="wind_kt"]');
@@ -41,8 +50,12 @@ describe('the wind slot in a narrow card (#107)', () => {
     expect(li.querySelector('.slot > .slot-icon')).toBeTruthy();
     expect(box.querySelector('.slot-icon')).toBeNull();
     const gust = box.querySelector('.slot-gust')!;
-    expect(gust.textContent!.replace(/\s+/g, ' ').trim()).toBe('(Gust 7km/h)');
+    expect(gust.textContent!.replace(/\s+/g, '')).toBe('(Gust7km/h)');
+    expect(gust.querySelector('.slot-piece')!.textContent!.replace(/\s+/g, '')).toBe('7km/h)');
+    expect([...box.children].find((c) => c.classList.contains('slot-piece'))!.textContent!.replace(/\s+/g, '')).toBe('2km/h');
     expect(box.textContent!.replace(/\s+/g, '')).toMatch(/^SSW2km\/h\(Gust7km\/h\)$/);
+    // no space as a piece of its own between the pieces of the box: that went to a line of its own
+    expect([...box.childNodes].some((n) => n.nodeType === 3 && /\u00a0/.test(n.textContent ?? ''))).toBe(false);
   });
   it('wind in knots: the same', async () => {
     const el = await wind('wind_kt', { entity_wind_speed_kt: 'sensor.ws', entity_wind_gust_kt: 'sensor.wg' }, {
