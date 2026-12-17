@@ -112,19 +112,41 @@ describe('what a weather entity gives, and what it does not', () => {
     const el = await mount({ ...only, entity_wind_speed: W, entity_wind_gust: W }, { [W]: { state: 'cloudy', attributes: rest }, 'sun.sun': states()['sun.sun'] });
     expect(slot(el, 'wind')).toMatch(/gust/i);
   });
-  it('counts a rain sensor the user set as theirs: nothing else is filled in around it', async () => {
+  it('keeps a rain sensor the user set, and fills the rest around it', async () => {
     const el = await mount({ ...only, entity_pop: 'sensor.chance' }, states({ 'sensor.chance': { state: '40' } }));
-    expect(el._config.entity_humidity).toBeUndefined();
+    expect(el._config.entity_pop).toBe('sensor.chance');
+    expect(el._config.entity_humidity).toBe(W);
   });
 });
 
-describe('when any measurement is the user\'s own', () => {
-  it('fills in none of the others — a station beside a forecast is a choice', async () => {
+describe('when some measurements are the user\'s own', () => {
+  it('keeps those and fills each of the others from the weather entity', async () => {
     const el = await mount({ ...only, entity_temperature: 'sensor.station' }, states({ 'sensor.station': { state: '9.5', attributes: { unit_of_measurement: '°C' } } }));
+    expect(el._config.entity_temperature).toBe('sensor.station');
     for (const k of ['entity_humidity', 'entity_pressure', 'entity_wind_speed', 'entity_uv_index', 'entity_forecast_icon']) {
-      expect(el._config[k], k).toBeUndefined();
+      expect(el._config[k], k).toBe(W);
     }
-    expect(slot(el, 'humidity')).toContain('---');
+    expect(q(el, '#current-temp-text')).toBe('10');
+    expect(slot(el, 'humidity')).toContain('71');
+  });
+  it('a barometer alone still leaves the weather entity\'s temperature and icon (seen in beta.23: a large warning triangle)', async () => {
+    const el = await mount({ ...only, entity_pressure: 'sensor.baro' }, states({ 'sensor.baro': { state: '1001', attributes: { unit_of_measurement: 'hPa' } } }, {}, 'rainy'));
+    expect(q(el, '#current-temp-text')).toBe('12');
+    expect(el.shadowRoot?.querySelector('.big-icon img')?.getAttribute('data-icon')).toMatch(/rainy/);
+    expect(slot(el, 'pressure')).toContain('1,001');
+    expect(slot(el, 'humidity')).toContain('71');
+  });
+  it('a station that names every measurement is read only from its sensors', async () => {
+    const keys = ['entity_forecast_icon', 'entity_temperature', 'entity_apparent_temp', 'entity_humidity', 'entity_pressure', 'entity_visibility',
+      'entity_wind_bearing', 'entity_wind_speed', 'entity_wind_gust', 'entity_uv_index', 'entity_dew_point', 'entity_forecast_min',
+      'entity_forecast_max', 'entity_pop', 'entity_pos'];
+    const own = Object.fromEntries(keys.map((k) => [k, `sensor.st_${k.slice(7)}`]));
+    const st = states(Object.fromEntries(keys.map((k) => [`sensor.st_${k.slice(7)}`, { state: k === 'entity_forecast_icon' ? 'sunny' : '5' }])));
+    const el = await mount({ ...only, ...own }, st) as HTMLElement & { _config: Record<string, unknown>; _impliedKeys: Set<string> };
+    for (const k of keys) expect(el._config[k], k).toBe(own[k]);
+    expect(el._config.entity_cloud_cover).toBeUndefined();
+    expect([...el._impliedKeys].filter((k) => keys.includes(k) || k === 'entity_cloud_cover')).toEqual([]);
+    expect(q(el, '#current-temp-text')).toBe('5');
   });
   it('and never writes into the stored configuration', async () => {
     const stored: Record<string, unknown> = { ...only };

@@ -32,8 +32,8 @@ import { AIR_BANDS, AIR_COLOURS, POOR, airBand, microgramsPer, Pollutant } from 
 
 
 // What the overview and the slots read their figures from: today's condition, the
-// measurements, and today's high and low. A card that has a weather_entity and
-// none of these takes them all from that entity, which the card can already read
+// measurements, and today's high and low. A card that has a weather_entity takes
+// each of these it leaves empty from that entity, which the card can already read
 // for every one of them; see setConfig().
 const MEASUREMENT_KEYS = [
   'entity_forecast_icon', 'entity_temperature', 'entity_apparent_temp', 'entity_humidity',
@@ -42,8 +42,8 @@ const MEASUREMENT_KEYS = [
   'entity_forecast_min', 'entity_forecast_max', 'entity_pop', 'entity_pos',
 ] as const;
 
-// The provider's sky for the night, when the pyranometer cannot help: a fallback, not a measurement of the station. It is filled in with the
-// measurements, but naming it is no choice about them.
+// The provider's sky for the night, when the pyranometer cannot help: a fallback, not a measurement of the station. It is filled in only when
+// none of the measurements is another entity's, and naming it is no choice about them.
 const FALLBACK_KEYS = ['entity_cloud_cover'] as const;
 
 // From the mildest weather to the worst, for choosing the one that stands for a
@@ -341,12 +341,11 @@ export class PlatinumWeatherCard extends LitElement {
     // own copy of the configuration, never written back. Any one of them set, to
     // a sensor or to a weather entity, is a choice and nothing is filled in.
     //
-    // The measurements follow the same rule, for the same reason: pointed at the
-    // weather entity, each is that entity's temperature, humidity and so on, and
-    // that is all a card with no sensors to read can mean. Here too any one of them
-    // set by the user is a choice (a station beside a forecast), and nothing is
-    // filled in around it. One pointed at the weather entity itself is no choice of
-    // anything else: the rest of the measurements are still that entity.
+    // The measurements are filled in one by one: each that the user left empty is
+    // the weather entity's temperature, humidity and so on. They used to follow the
+    // rule of the strip, so that one sensor set (a barometer, say) left all the
+    // others empty, and the card lost its temperature and its icon, which was a
+    // large warning triangle. A station that names all its sensors is unchanged.
     this._impliedKeys = new Set<string>();
     const cfg = this._config as unknown as Record<string, unknown>;
     const fill = (k: string) => {
@@ -356,9 +355,10 @@ export class PlatinumWeatherCard extends LitElement {
     };
     if (cfg.weather_entity) {
       if (!FORECAST_DAY_KEYS.some((k) => cfg[k])) FORECAST_DAY_KEYS.forEach(fill);
-      // the fallback goes with the measurements, as it did when it was one of them: where they are a station's, the provider's sky is the
-      // hourly entity's first (see providerCloudFraction), and that order is kept
-      if (!MEASUREMENT_KEYS.some((k) => cfg[k] && cfg[k] !== cfg.weather_entity)) [...MEASUREMENT_KEYS, ...FALLBACK_KEYS].forEach(fill);
+      // where any measurement is a station's, the provider's sky is the hourly entity's first (see providerCloudFraction), and that order
+      // is kept: the fallback is filled in only when no measurement is another entity's
+      MEASUREMENT_KEYS.forEach(fill);
+      if (!MEASUREMENT_KEYS.some((k) => cfg[k] && cfg[k] !== cfg.weather_entity)) FALLBACK_KEYS.forEach(fill);
     }
 
     // sun.sun is the only sun entity Home Assistant has, so a card that names none

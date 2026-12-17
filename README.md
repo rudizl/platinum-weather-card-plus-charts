@@ -80,7 +80,7 @@ A card with a `weather_entity` and nothing else to read works. The overview, the
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/weather-entity-only.webp" alt="A card with nothing but a weather entity" width="400">
 </p>
 
-Add sensors and they are your choice, one group at a time. Set any one of the measurement settings (`entity_temperature`, `entity_humidity` and the rest, listed on the `weather_entity` row of the YAML reference) and none of the others is filled in for you; the same goes for the six per-day settings (`entity_forecast_icon_1` and its siblings). So a weather station beside a forecast stays exactly what you made it. None of this is written to your configuration.
+Add sensors one at a time if you like. Each measurement setting you set (`entity_temperature`, `entity_humidity` and the rest, listed on the `weather_entity` row of the YAML reference) reads your sensor, and each one you leave empty still reads the weather entity, so a barometer beside a forecast changes the pressure and nothing else. The six per-day settings (`entity_forecast_icon_1` and its siblings) go as a group: set any one of them and the card fills in none of the others. None of this is written to your configuration.
 
 No weather entity yet? [Met.no](https://www.home-assistant.io/integrations/met/) is built into Home Assistant and gives one for your home, with daily and hourly forecasts:
 
@@ -1082,7 +1082,7 @@ A slot that you did not choose, and that has nothing to read, is not drawn, and 
 
 | Variable | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
-| `weather_entity` | String | — | Main weather entity. On its own it is enough: unless you set any of the six `entity_*_1` keys, they are this entity, and unless you set any of `entity_forecast_icon`, `entity_temperature`, `entity_apparent_temp`, `entity_humidity`, `entity_pressure`, `entity_visibility`, `entity_wind_bearing`, `entity_wind_speed`, `entity_wind_gust`, `entity_uv_index`, `entity_dew_point`, `entity_forecast_min`, `entity_forecast_max`, `entity_pop` or `entity_pos` to an entity other than this one, those are too, and so is `entity_cloud_cover` |
+| `weather_entity` | String | — | Main weather entity. On its own it is enough: unless you set any of the six `entity_*_1` keys, they are this entity, and each of `entity_forecast_icon`, `entity_temperature`, `entity_apparent_temp`, `entity_humidity`, `entity_pressure`, `entity_visibility`, `entity_wind_bearing`, `entity_wind_speed`, `entity_wind_gust`, `entity_uv_index`, `entity_dew_point`, `entity_forecast_min`, `entity_forecast_max`, `entity_pop` and `entity_pos` that you leave empty is this entity too. So is `entity_cloud_cover`, unless one of those is set to another entity |
 | `forecast_type` | String | `daily` | `daily` or `twice_daily`. An existing `hourly` is read as `daily`: the strip needs one entry for each day |
 | `daily_forecast_layout` | String | `horizontal` | `horizontal` or `vertical` |
 | `daily_forecast_days` | Number | `5` | Days to show: 1–5 (horizontal), 1–7 (vertical) |
