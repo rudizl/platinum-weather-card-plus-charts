@@ -3554,15 +3554,21 @@ export class PlatinumWeatherCard extends LitElement {
     }
   }
 
+  // "(Gust 29km/h)": the label, then the figure and its unit as one piece that is never split
+  private _gustPiece(value: string, units: TemplateResult): TemplateResult {
+    return html`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust}</div><span class="slot-piece"><div class="slot-text">${value}</div>${units})</span></span>`;
+  }
+
   get slotWind(): TemplateResult {
-    const beaufort = this._config.entity_wind_speed && this._config.option_show_beaufort ? html`<div class="slot-text">BFT: ${this.currentBeaufort} -&nbsp;</div>` : "";
-    const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>` : "";
+    const beaufort = this._config.entity_wind_speed && this._config.option_show_beaufort ? html`<div class="slot-text">BFT: ${this.currentBeaufort} -</div>` : "";
+    const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}</div>` : "";
     const units = html`<div class="slot-text unit">${this.currentWindSpeedUnit}</div>`;
-    const speed = this._config.entity_wind_speed ? html`<div class="slot-text">${this.currentWindSpeed}</div>${units}&nbsp;` : "";
+    const speed = this._config.entity_wind_speed ? html`<span class="slot-piece"><div class="slot-text">${this.currentWindSpeed}</div>${units}</span>` : "";
     // supplied by the card, and the provider gives no gusts: no "(Gust ---)", the way a missing feels-like leaves no line
     const noGusts = this._impliedKeys.has('entity_wind_gust') && this.currentWindGust === '---';
-    // the gust is one piece, and the texts wrap after the icon (#107): in a narrow card it was cut off, "SSW 2km/h (Gu"
-    const gust = this._config.entity_wind_gust && this._config.option_show_gust_in_wind !== false && !noGusts ? html`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust} ${this.currentWindGust}</div>${units})</span>` : "";
+    // the texts wrap after the icon (#107): in a narrow card the gust was cut off, "SSW 2km/h (Gu". The gust goes whole to the next
+    // line, and where even a line of its own is too narrow (a card of 6 columns, in Bulgarian) it breaks once, after its label
+    const gust = this._config.entity_wind_gust && this._config.option_show_gust_in_wind !== false && !noGusts ? this._gustPiece(this.currentWindGust, units) : "";
     return html`
       <li data-slot="wind">
         <div class="slot">
@@ -3592,11 +3598,11 @@ export class PlatinumWeatherCard extends LitElement {
   }
 
   get slotWindKt(): TemplateResult {
-    const beaufort = this._config.entity_wind_speed_kt && this._config.option_show_beaufort ? html`<div class="slot-text">BFT: ${this.currentBeaufortKt} -&nbsp;</div>` : "";
-    const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>` : "";
+    const beaufort = this._config.entity_wind_speed_kt && this._config.option_show_beaufort ? html`<div class="slot-text">BFT: ${this.currentBeaufortKt} -</div>` : "";
+    const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}</div>` : "";
     const units = html`<div class="slot-text unit">Kt</div>`;
-    const speed = this._config.entity_wind_speed_kt ? html`<div class="slot-text">${this.currentWindSpeedKt}</div>${units}&nbsp;` : "";
-    const gust = this._config.entity_wind_gust_kt ? html`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust} ${this.currentWindGustKt}</div>${units})</span>` : "";
+    const speed = this._config.entity_wind_speed_kt ? html`<span class="slot-piece"><div class="slot-text">${this.currentWindSpeedKt}</div>${units}</span>` : "";
+    const gust = this._config.entity_wind_gust_kt ? this._gustPiece(this.currentWindGustKt, units) : "";
     return html`
       <li data-slot="wind_kt">
         <div class="slot">
@@ -5709,8 +5715,19 @@ export class PlatinumWeatherCard extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         min-width: 0;
+        /* the spaces between the direction, the speed and the gust: a gap is only there between two pieces on one line, so a piece
+           that goes to the next line starts at its edge, and does not leave a space alone on a line of its own */
+        column-gap: 0.25em;
       }
       .slot-list .slot-gust {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        max-width: 100%;
+        column-gap: 0.25em;
+      }
+      /* the speed and its unit, the figure of the gust and its unit: never split */
+      .slot-list .slot-piece {
         display: inline-flex;
         align-items: center;
         white-space: nowrap;
@@ -5722,6 +5739,12 @@ export class PlatinumWeatherCard extends LitElement {
       }
       .slot-list li[data-slot="wind"] .slot-wrap, .slot-list li[data-slot="wind_kt"] .slot-wrap {
         line-height: 22px;
+        min-height: 24px;
+        align-content: center;
+      }
+      /* on two lines or three the icon stays by the first, beside the direction it shows */
+      .slot-list li[data-slot="wind"] .slot, .slot-list li[data-slot="wind_kt"] .slot {
+        align-items: flex-start;
       }
       .overview-tappable {
         cursor: pointer;
