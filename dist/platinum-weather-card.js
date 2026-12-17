@@ -522,13 +522,13 @@ const _t=t=>e=>"function"==typeof e?((t,e)=>(customElements.define(t,e),e))(t,e)
             <p class="fire-danger-text-color" style="${i}">${e}</p>
           </div>
         </div>
-      </li>`)}get slotWind(){const t=this._config.entity_wind_speed&&this._config.option_show_beaufort?L`<div class="slot-text">BFT: ${this.currentBeaufort} -&nbsp;</div>`:"",e=this._config.entity_wind_bearing?L`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>`:"",i=L`<div class="slot-text unit">${this.currentWindSpeedUnit}</div>`,o=this._config.entity_wind_speed?L`<div class="slot-text">${this.currentWindSpeed}</div>${i}&nbsp;`:"",n=this._impliedKeys.has("entity_wind_gust")&&"---"===this.currentWindGust,a=this._config.entity_wind_gust&&!1!==this._config.option_show_gust_in_wind&&!n?L`<div class="slot-text">(${this.localeTextGust} ${this.currentWindGust}</div>${i})`:"";return L`
+      </li>`)}get slotWind(){const t=this._config.entity_wind_speed&&this._config.option_show_beaufort?L`<div class="slot-text">BFT: ${this.currentBeaufort} -&nbsp;</div>`:"",e=this._config.entity_wind_bearing?L`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>`:"",i=L`<div class="slot-text unit">${this.currentWindSpeedUnit}</div>`,o=this._config.entity_wind_speed?L`<div class="slot-text">${this.currentWindSpeed}</div>${i}&nbsp;`:"",n=this._impliedKeys.has("entity_wind_gust")&&"---"===this.currentWindGust,a=this._config.entity_wind_gust&&!1!==this._config.option_show_gust_in_wind&&!n?L`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust} ${this.currentWindGust}</div>${i})</span>`:"";return L`
       <li data-slot="wind">
         <div class="slot">
           <div class="slot-icon">
             ${this._windIcon("mdi:weather-windy",this._config.option_wind_bearing_icon)}
           </div>
-          ${t}${e}${o}${a}
+          <span class="slot-wrap">${t}${e}${o}${a}</span>
         </div>
       </li>
     `}get slotWindGust(){if(!this._config.entity_wind_gust)return L``;const t=L`<div class="slot-text unit">${this.currentWindSpeedUnit}</div>`;return L`
@@ -541,13 +541,13 @@ const _t=t=>e=>"function"==typeof e?((t,e)=>(customElements.define(t,e),e))(t,e)
           <div class="slot-text">${this.currentWindGust}</div>${t}
         </div>
       </li>
-    `}get slotWindKt(){const t=this._config.entity_wind_speed_kt&&this._config.option_show_beaufort?L`<div class="slot-text">BFT: ${this.currentBeaufortKt} -&nbsp;</div>`:"",e=this._config.entity_wind_bearing?L`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>`:"",i=L`<div class="slot-text unit">Kt</div>`,o=this._config.entity_wind_speed_kt?L`<div class="slot-text">${this.currentWindSpeedKt}</div>${i}&nbsp;`:"",n=this._config.entity_wind_gust_kt?L`<div class="slot-text">(${this.localeTextGust} ${this.currentWindGustKt}</div>${i})`:"";return L`
+    `}get slotWindKt(){const t=this._config.entity_wind_speed_kt&&this._config.option_show_beaufort?L`<div class="slot-text">BFT: ${this.currentBeaufortKt} -&nbsp;</div>`:"",e=this._config.entity_wind_bearing?L`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>`:"",i=L`<div class="slot-text unit">Kt</div>`,o=this._config.entity_wind_speed_kt?L`<div class="slot-text">${this.currentWindSpeedKt}</div>${i}&nbsp;`:"",n=this._config.entity_wind_gust_kt?L`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust} ${this.currentWindGustKt}</div>${i})</span>`:"";return L`
       <li data-slot="wind_kt">
         <div class="slot">
           <div class="slot-icon">
             <ha-icon icon="mdi:weather-windy"></ha-icon>
           </div>
-          ${t}${e}${o}${n}
+          <span class="slot-wrap">${t}${e}${o}${n}</span>
         </div>
       </li>
     `}get slotVisibility(){var t,e;const i=this.currentVisibility,o=this._config.entity_visibility,n=o&&null!==o.match("^weather.")?null===(e=null===(t=this.hass.states[o])||void 0===t?void 0:t.attributes)||void 0===e?void 0:e.visibility_unit:void 0,a="---"!==i?null!=n?n:this.getUOM("length"):"";return L`
@@ -1088,6 +1088,26 @@ const _t=t=>e=>"function"==typeof e?((t,e)=>(customElements.define(t,e),e))(t,e)
         align-items: center;
         min-width: 0;
         width: 100%;
+      }
+      /* the texts of the wind after its icon: they wrap, and the gust goes whole to a second line when the column is too narrow (#107) */
+      .slot-list .slot-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        min-width: 0;
+      }
+      .slot-list .slot-gust {
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+      }
+      /* a wind slot that wraps grows by its second line instead of running into the next slot */
+      .slot-list li[data-slot="wind"], .slot-list li[data-slot="wind_kt"] {
+        height: auto;
+        min-height: 24px;
+      }
+      .slot-list li[data-slot="wind"] .slot-wrap, .slot-list li[data-slot="wind_kt"] .slot-wrap {
+        line-height: 22px;
       }
       .overview-tappable {
         cursor: pointer;
