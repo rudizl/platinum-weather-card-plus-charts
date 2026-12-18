@@ -125,6 +125,10 @@ jobs:
   retire:
     name: Retire the betas before it
     needs: [publish, build]
+    # Retire betas writes downloads.csv to the stats branch, as the Downloads badge workflow does with its JSON: one at a time.
+    concurrency:
+      group: stats-branch
+      cancel-in-progress: false
     permissions:
       contents: write
     uses: ./.github/workflows/retire-betas.yml
