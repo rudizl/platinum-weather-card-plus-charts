@@ -1,5 +1,8 @@
 name: 'Downloads badge'
 
+# Counts the downloads of platinum-weather-card.js over all releases and writes the badge JSON to badges/downloads.json in
+# the stats branch, so master gets no daily commit. The README badge reads the file from stats.
+
 on:
   schedule:
     - cron: '17 3 * * *'
@@ -8,23 +11,37 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: stats-branch
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: stats
       - name: Compute downloads and update badge JSON
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          # --paginate runs the jq filter once per page, so the page sums are added up here
           TOTAL=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate \
-            --jq '[.[].assets[] | select(.name=="platinum-weather-card.js") | .download_count] | add // 0')
+            --jq '[.[].assets[] | select(.name=="platinum-weather-card.js") | .download_count] | add // 0' \
+            | awk '{ s += $1 } END { print s + 0 }')
+          mkdir -p badges
           printf '{"schemaVersion":1,"label":"downloads","message":"%s","color":"blue"}' "$TOTAL" > badges/downloads.json
-          if git diff --quiet badges/downloads.json; then
+          git add badges/downloads.json
+          if git diff --cached --quiet; then
             echo "No change"; exit 0
           fi
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add badges/downloads.json
-          git commit -m "Update downloads badge [skip ci]"
-          git push
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "stats: downloads badge $TOTAL"
+          for i in 1 2 3; do
+            git push origin HEAD:stats && exit 0
+            git pull -q --rebase origin stats
+          done
+          exit 1
