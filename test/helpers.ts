@@ -1,4 +1,6 @@
+import { beforeEach } from 'vitest';
 import type { WeatherCardConfig } from '../src/types';
+import { _setLoader, _forgetPacks } from '../src/icon-packs';
 
 // A Home Assistant stub with only what the card actually reads. Anything the
 // card touches that isn't here will throw, which is the point: it keeps the
@@ -170,3 +172,13 @@ export function choice(box: Element, key: string): { values: string[]; value: st
     button: (v) => buttons.find((b) => val(b) === v),
   };
 }
+
+// For the tests that look at what the card decided rather than at what it drew (they came from the review of 2.7): a loose type for the
+// card, a clean slate before each test with icon packs that load at once and are empty (unless a test gives a loader of its own), and
+// the plan of the effects.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Any = any;
+export function clean(): void {
+  beforeEach(() => { forgetSharedState(); _forgetPacks(); _setLoader(async () => ({ default: {} })); });
+}
+export const plan = (el: Any) => el._fxPlan;
