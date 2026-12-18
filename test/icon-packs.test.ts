@@ -5,7 +5,7 @@ import '../src/platinum-weather-card';
 import { makeHass, baseConfig, renderCard } from './helpers';
 import { iconData, packUrl, packOf, BLANK, RETRY_MS, _setLoader, _forgetPacks } from '../src/icon-packs';
 import { CARD_VERSION } from '../src/const';
-// @ts-expect-error a script of the build, in JavaScript
+// a script of the build, in JavaScript
 import { buildPack } from '../scripts/build-icons.mjs';
 
 // A release carried 136 files, one picture each, because the Marketplace installs a card from the files of its release one by one

@@ -69,12 +69,13 @@ export function baseConfig(extra: Partial<WeatherCardConfig> = {}): WeatherCardC
 }
 
 // Renders the card and waits for Lit to finish, returning the shadow root.
-export async function renderCard(config: WeatherCardConfig, hass: ReturnType<typeof makeHass>) {
-  const el = document.createElement('platinum-weather-card-plus-charts') as HTMLElement & {
-    setConfig: (c: WeatherCardConfig) => void;
-    hass: unknown;
-    updateComplete: Promise<unknown>;
-  };
+// The card as the tests reach into it: its public API, and whatever private field a test reads. Each test casts it to the
+// shape it needs, so it is typed loosely here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type CardElement = HTMLElement & { setConfig: (c: WeatherCardConfig) => void; hass: unknown; updateComplete: Promise<unknown> } & any;
+
+export async function renderCard(config: WeatherCardConfig, hass: ReturnType<typeof makeHass>): Promise<CardElement> {
+  const el = document.createElement('platinum-weather-card-plus-charts') as CardElement;
   el.setConfig(config);
   el.hass = hass;
   document.body.appendChild(el);
@@ -108,8 +109,20 @@ export function queryAll(el: HTMLElement, selector: string): Element[] {
 
 // Builds a daily forecast array in the shape Home Assistant delivers, starting
 // today unless told otherwise.
-export function makeForecast(days: number, startOffset = 0) {
-  const out = [];
+export interface ForecastDay {
+  datetime: string;
+  condition: string;
+  temperature: number;
+  templow: number;
+  precipitation: number;
+  precipitation_probability: number;
+  wind_speed: number;
+  wind_bearing: number;
+  [key: string]: unknown;
+}
+
+export function makeForecast(days: number, startOffset = 0): ForecastDay[] {
+  const out: ForecastDay[] = [];
   for (let i = 0; i < days; i++) {
     const d = new Date();
     d.setHours(12, 0, 0, 0);

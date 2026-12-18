@@ -2,38 +2,11 @@ import typescript from 'rollup-plugin-typescript2';
 import keysTransformer from 'ts-transformer-keys/transformer';
 import commonjs from 'rollup-plugin-commonjs';
 import nodeResolve from 'rollup-plugin-node-resolve';
-import babel from 'rollup-plugin-babel';
 import { terser } from 'rollup-plugin-terser';
-import serve from 'rollup-plugin-serve';
 import json from '@rollup/plugin-json';
 
-const dev = process.env.ROLLUP_WATCH;
-
-const serveopts = {
-  contentBase: ['./dist'],
-  host: '0.0.0.0',
-  port: 5000,
-  allowCrossOrigin: true,
-  headers: {
-    'Access-Control-Allow-Origin': '*',
-  },
-};
-
-const plugins = [
-  nodeResolve({}),
-  commonjs(),
-  typescript({ check: false, transformers: [service => ({
-    before: [ keysTransformer(service.getProgram()) ],
-    after: []
-  })] }),
-  json(),
-  babel({
-    exclude: 'node_modules/**',
-  }),
-  dev && serve(serveopts),
-  !dev && terser(),
-];
-
+// The release build: dist/platinum-weather-card.js, minified. The icon packs beside it are written by scripts/build-icons.mjs
+// (npm run rollup runs both). For a dev server see rollup.config.dev.js.
 export default [
   {
     input: 'src/platinum-weather-card.ts',
@@ -42,6 +15,15 @@ export default [
       format: 'es',
       inlineDynamicImports: true,
     },
-    plugins: [...plugins],
+    plugins: [
+      nodeResolve({}),
+      commonjs(),
+      typescript({ check: false, transformers: [service => ({
+        before: [ keysTransformer(service.getProgram()) ],
+        after: []
+      })] }),
+      json(),
+      terser(),
+    ],
   },
 ];

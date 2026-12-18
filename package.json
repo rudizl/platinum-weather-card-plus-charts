@@ -1,7 +1,7 @@
 {
   "name": "platinum-weather-card-plus-charts",
   "version": "2.7.0",
-  "description": "platinum-weather-card",
+  "description": "A weather card for Home Assistant: the forecast, your sensors, charts and weather effects in one card",
   "keywords": [
     "home-assistant",
     "homeassistant",
@@ -10,9 +10,11 @@
     "lovelace",
     "custom-cards"
   ],
-  "module": "platinum-weather-card.js",
-  "repository": "git@github.com: /platinum-weather-card.git",
-  "author": "tommyjlong",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rudizl/platinum-weather-card-plus-charts"
+  },
+  "author": "rudizl (based on platinum-weather-card by tommyjlong)",
   "license": "MIT",
   "dependencies": {
     "@mdi/js": "^6.7.96",
@@ -21,22 +23,13 @@
     "lit": "^2.4.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.19.3",
-    "@babel/plugin-proposal-class-properties": "^7.17.12",
-    "@babel/plugin-proposal-decorators": "^7.19.3",
     "@rollup/plugin-json": "^4.1.0",
     "@typescript-eslint/eslint-plugin": "^5.40.1",
     "@typescript-eslint/parser": "^5.40.1",
     "@vitest/coverage-v8": "^4.1.11",
     "eslint": "^8.25.0",
-    "eslint-config-airbnb-base": "^15.0.0",
-    "eslint-config-prettier": "^8.5.0",
-    "eslint-plugin-import": "^2.26.0",
-    "eslint-plugin-prettier": "^4.0.0",
     "jsdom": "^30.0.1",
-    "prettier": "^2.7.1",
     "rollup": "^2.79.1",
-    "rollup-plugin-babel": "^4.4.0",
     "rollup-plugin-commonjs": "^10.1.0",
     "rollup-plugin-node-resolve": "^5.2.0",
     "rollup-plugin-serve": "^1.1.0",
@@ -44,25 +37,20 @@
     "rollup-plugin-typescript2": "^0.37.0",
     "ts-transformer-keys": "^0.4.3",
     "tslib": "^2.8.1",
-    "typescript": "^4.8.4",
+    "typescript": "^5.9.3",
     "vitest": "^4.1.11"
-  },
-  "resolutions": {
-    "lit": "^2.1.2",
-    "lit-html": "2.1.2",
-    "lit-element": "3.1.2",
-    "@lit/reactive-element": "1.2.1"
   },
   "scripts": {
     "start": "rollup -c rollup.config.dev.js --watch",
     "build": "npm run lint:strict && npm run typecheck && npm run test && npm run rollup",
-    "lint": "eslint src/*.ts",
-    "lint:strict": "eslint --max-warnings 0 src/*.ts",
+    "build:release": "npm run lint && npm run typecheck && npm run rollup",
     "rollup": "node scripts/build-icons.mjs && rollup -c",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
+    "lint:strict": "eslint --max-warnings 0 \"src/**/*.ts\" \"test/**/*.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:release": "npm run lint && npm run typecheck && npm run rollup"
+    "test:coverage": "vitest run --coverage"
   },
   "engines": {
     "node": ">=22"

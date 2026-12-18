@@ -105,7 +105,7 @@ describe('the storm pictures are in all three packs', () => {
       it(`${word}, ${elevation > 0 ? 'day' : 'night'}`, async () => {
         const c = await card(elevation);
         const name = c._weatherIcon(word);
-        const file = (pack: string, extra: Record<string, unknown>) => {
+        const file = (_pack: string, extra: Record<string, unknown>) => {
           c._config = { ...c._config, ...extra };
           return c._getIconUrl(name).split('/').pop()!.split('?')[0];
         };

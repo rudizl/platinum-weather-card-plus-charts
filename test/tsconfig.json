@@ -1,6 +1,8 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
     "types": ["node", "vitest/globals"]
   },
   "include": ["**/*.ts", "../src/**/*.ts"]

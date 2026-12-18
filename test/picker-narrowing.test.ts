@@ -4,7 +4,6 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import '../src/platinum-weather-card';
 import '../src/editor';
-import { makeHass } from './helpers';
 
 // The first batch of pickers that offer what a field can read: the temperatures, the humidity, the pressure and the wind. A house has more than a thousand sensors; a field for a temperature offers
 // the ones that say they are temperatures. By what an entity says it is (its device class and its unit; a weather entity, the attribute that the field reads), and never so that

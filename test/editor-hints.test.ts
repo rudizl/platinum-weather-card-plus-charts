@@ -21,7 +21,7 @@ async function firstScreen(language = 'en') {
   document.body.appendChild(el); await el.updateComplete;
   return el;
 }
-const editorTexts = (lang: string) => ((TRANSLATIONS as Record<string, Record<string, unknown>>)[lang].editor ?? {}) as Record<string, string>;
+const editorTexts = (lang: string) => ((TRANSLATIONS as unknown as Record<string, Record<string, unknown>>)[lang].editor ?? {}) as Record<string, string>;
 
 describe('the hints of the first screen', () => {
   it('every section and every topic has one, under its title', async () => {

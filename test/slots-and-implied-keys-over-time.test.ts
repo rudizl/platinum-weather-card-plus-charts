@@ -29,7 +29,7 @@ describe('the default chance-of-rain slot, before and after the forecast', () =>
   });
 
   it('is taken away when the forecast comes and gives neither a chance nor an amount of rain', async () => {
-    const dry = makeForecast(6).map(({ precipitation, precipitation_probability, ...rest }) => rest);
+    const dry = makeForecast(6).map(({ precipitation: _p, precipitation_probability: _pp, ...rest }) => rest);
     const el = await mount(dry);
     expect(slots(el)).toContain('popforecast');
     await tick(); await el.updateComplete;

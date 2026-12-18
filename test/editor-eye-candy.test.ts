@@ -82,7 +82,7 @@ describe('the icon packs, as pictures', () => {
   });
   it('each shows its own partly cloudy day: the built-in from their modules, the others from where the card takes them', async () => {
     _forgetPacks();
-    _setLoader(async (url) => ({ default: url.includes('icons-photoreal') ? { 'p-partlycloudy-day.webp': 'data:image/webp;base64,P' } : { 'a-cloudy-2-day.svg': 'data:image/svg+xml,A', 's-cloudy-2-day.svg': 'data:image/svg+xml,S' } }));
+    _setLoader(async (url) => ({ default: (url.includes('icons-photoreal') ? { 'p-partlycloudy-day.webp': 'data:image/webp;base64,P' } : { 'a-cloudy-2-day.svg': 'data:image/svg+xml,A', 's-cloudy-2-day.svg': 'data:image/svg+xml,S' }) as Record<string, string> }));
     const el = await editor();
     draw(el, el._topicAppearance()); await new Promise((r) => setTimeout(r, 0)); await el.updateComplete;
     const box = draw(el, el._topicAppearance());
