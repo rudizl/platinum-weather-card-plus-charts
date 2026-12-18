@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-type St = { state: string; attributes?: Record<string, unknown> };
+type St = { state: string; attributes?: Record<string, unknown>; last_changed?: string };
 type Card = HTMLElement & { hass: unknown; updateComplete: Promise<unknown> };
 interface Scene { condition?: string; rain?: string | null; solar?: string; sunState?: 'above_horizon' | 'below_horizon'; elevation?: number; wind?: string | null; km?: string | null;
   temp?: string; tempUnit?: string; vis?: string | null; visUnit?: string; azimuth?: number }

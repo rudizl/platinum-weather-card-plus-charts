@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { clearSkyIrradiance, cloudCoverFraction, cloudCoverOktas } from '../src/zambretti';
-import { readFileSync, readdirSync, existsSync } from 'fs';
+import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 
 // Cloud cover measured rather than forecast: the ratio of what a pyranometer

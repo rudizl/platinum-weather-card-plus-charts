@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import '../src/platinum-weather-card';
 import { makeHass, baseConfig, renderCard, makeForecast } from './helpers';
 
@@ -60,7 +62,7 @@ describe('the field in the editor', () => {
     el.setConfig({ card_config_version: 8, weather_entity: 'weather.home', show_section_charts: true, option_show_precipitation_chart: true });
     el.hass = makeHass({ 'weather.home': { state: 'rainy' } });
     document.body.appendChild(el); await el.updateComplete;
-    const src = (await import('fs')).readFileSync(require('path').join(__dirname, '..', 'src', 'editor.ts'), 'utf8') as string;
+    const src = readFileSync(join(__dirname, '..', 'src', 'editor.ts'), 'utf8');
     expect(src).toMatch(/\.configValue=\$\{'option_precip_chart_min'\} @change=\$\{this\._valueChangedNumber\}/);
     for (const [lang, t] of Object.entries(TRANSLATIONS)) {
       const e = (t as { editor: Record<string, string> }).editor;

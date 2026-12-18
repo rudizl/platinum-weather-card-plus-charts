@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import '../src/platinum-weather-card';
-import { makeHass, makeForecast, baseConfig, renderCard } from './helpers';
+import { makeHass, makeForecast, baseConfig, renderCard, type FakeState } from './helpers';
 
 // A card that has a weather entity and nothing else to read: the overview and the
 // slots take their figures from the entity's attributes, as the card can already
@@ -25,7 +25,7 @@ const SLOTS = {
   slot_l1: 'humidity', slot_l2: 'pressure', slot_l3: 'wind', slot_l4: 'wind_gust', slot_l5: 'visibility', slot_l6: 'uv_index',
   slot_r1: 'cloud_cover', slot_r2: 'remove', slot_r3: 'remove', slot_r4: 'remove', slot_r5: 'remove', slot_r6: 'remove',
 };
-async function mount(config: Record<string, unknown>, st = states(), forecast = makeForecast(6, 0)) {
+async function mount(config: Record<string, unknown>, st: Record<string, FakeState> = states(), forecast = makeForecast(6, 0)) {
   const hass = makeHass(st, { forecast } as never);
   const el = (await renderCard(baseConfig(config as never), hass)) as HTMLElement & { _config: Record<string, unknown> };
   return el;
@@ -33,7 +33,6 @@ async function mount(config: Record<string, unknown>, st = states(), forecast = 
 const slot = (el: HTMLElement, name: string) => (el.shadowRoot?.querySelector(`[data-slot="${name}"]`)?.textContent ?? '').replace(/\s+/g, ' ');
 const q = (el: HTMLElement, sel: string) => (el.shadowRoot?.querySelector(sel)?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const html = (el: HTMLElement) => el.shadowRoot?.innerHTML ?? '';
-const text = (el: HTMLElement) => (el.shadowRoot?.textContent ?? '').replace(/\s+/g, ' ');
 const only = { weather_entity: W, section_order: ['overview', 'slots'], overview_layout: 'complete', ...SLOTS };
 
 describe('a weather_entity and nothing else to read from', () => {

@@ -10,7 +10,6 @@ import { makeHass, baseConfig, renderCard, forgetSharedState } from './helpers';
 beforeEach(() => forgetSharedState());
 
 const ELEVATION = 30;
-const CLEAR = clearSkyIrradiance(ELEVATION, 0);
 
 async function iconAt(cloud: number, elevation = ELEVATION, solar?: number) {
   const states = {

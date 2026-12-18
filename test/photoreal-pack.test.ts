@@ -17,7 +17,7 @@ const NAMES = ['clear-day', 'clear-night', 'partlycloudy-day', 'partlycloudy-nig
   'mostlysunny-day', 'mostlysunny-night', 'mostlycloudy-day', 'mostlycloudy-night', 'lightrain',
   'tropical-storm', 'dust', 'unknown', 'brokenclouds-day', 'brokenclouds-night'];
 
-type Card = HTMLElement & { _getIconUrl: (n: string, f?: boolean) => string; _weatherIcon: (c: string) => string; _iconToWcc: (n: string) => string; _iconToPhotoreal?: (n: string, m?: boolean) => string };
+type Card = HTMLElement & { _getIconUrl: (n: string, f?: boolean, night?: boolean) => string; _weatherIcon: (c: string) => string; _iconToWcc: (n: string) => string; _iconToPhotoreal?: (n: string, m?: boolean) => string };
 
 async function card(config: Record<string, unknown> = {}) {
   return (await renderCard(baseConfig({ icon_pack: 'photoreal', ...config } as never), makeHass({ 'weather.home': { state: 'cloudy' } }))) as unknown as Card;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readdirSync, existsSync, readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import '../src/platinum-weather-card';
 import { makeHass, baseConfig, renderCard } from './helpers';
@@ -10,7 +10,6 @@ import { makeHass, baseConfig, renderCard } from './helpers';
 // the icons that the release carries, in the modules made from icons/animated and icons/static (#41)
 const ICONS = [join(__dirname, '..', 'icons', 'animated'), join(__dirname, '..', 'icons', 'static')];
 const shippedFiles = () => ICONS.flatMap((d) => readdirSync(d));
-const cardSource = join(__dirname, '..', 'src', 'platinum-weather-card.ts');
 
 async function cardWithCondition(
   condition: string,

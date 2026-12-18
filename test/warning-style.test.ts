@@ -140,8 +140,8 @@ describe('the editor offers the choice', () => {
     expect(sel(await panel({ option_warning_style: 'bogus' }))?.value).toBe('soft');
   });
   it('and its words are in every language', () => {
-    const en = (TRANSLATIONS as Record<string, Record<string, unknown>>).en;
-    for (const [lang, t] of Object.entries(TRANSLATIONS as Record<string, Record<string, unknown>>)) {
+    const en = (TRANSLATIONS as unknown as Record<string, Record<string, unknown>>).en;
+    for (const [lang, t] of Object.entries(TRANSLATIONS as unknown as Record<string, Record<string, unknown>>)) {
       const ed = (t.editor ?? t) as Record<string, string>;
       for (const k of ['warning_style', 'warning_style_soft', 'warning_style_classic']) {
         expect(typeof ed[k], `${lang}: ${k}`).toBe('string');

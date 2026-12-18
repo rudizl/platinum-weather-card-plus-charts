@@ -32,11 +32,15 @@ export function packSource(pack, root = ROOT) {
   return `// ${pack} icons of Platinum Weather Card Plus Charts, made by scripts/build-icons.mjs from icons/${pack}/\nexport default ${JSON.stringify(buildPack(pack, root))};\n`;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  mkdirSync(join(ROOT, 'dist'), { recursive: true });
+// the packs into a folder: dist/ for a release, or another one for the dev server (see rollup.config.dev.js)
+export function writePacks(out = 'dist', root = ROOT) {
+  mkdirSync(join(root, out), { recursive: true });
   for (const pack of PACKS) {
-    const src = packSource(pack);
-    writeFileSync(join(ROOT, 'dist', `icons-${pack}.js`), src);
-    console.log(`dist/icons-${pack}.js: ${Object.keys(buildPack(pack)).length} pictures, ${Math.round(src.length / 1024)} KB`);
+    const src = packSource(pack, root);
+    writeFileSync(join(root, out, `icons-${pack}.js`), src);
+    console.log(`${out}/icons-${pack}.js: ${Object.keys(buildPack(pack, root)).length} pictures, ${Math.round(src.length / 1024)} KB`);
   }
 }
+
+// node scripts/build-icons.mjs [folder], dist by default
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) writePacks(process.argv[2] || 'dist');

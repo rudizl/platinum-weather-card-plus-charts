@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import '../src/platinum-weather-card';
-import { makeHass, baseConfig, renderCard } from './helpers';
+import { makeHass, baseConfig, renderCard, type FakeState } from './helpers';
 
 // These render the real card in jsdom against a fake Home Assistant. They cover
 // what the source-level tests cannot: that values reach the screen, in the right
@@ -22,7 +22,7 @@ function slotText(el: HTMLElement, slot: string): string {
   return (li?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-async function card(extra: Record<string, unknown> = {}, states = sensors) {
+async function card(extra: Record<string, unknown> = {}, states: Record<string, FakeState> = sensors) {
   return (await renderCard(
     baseConfig({
       section_order: ['overview', 'slots'],

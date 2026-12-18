@@ -320,7 +320,7 @@ describe('the comfort word sits under the apparent temperature', () => {
     // anything added deeper inside.
     for (const m of card.matchAll(/<div class="apparent-temp/g)) {
       let depth = 0;
-      let i = m.index!;
+      const i = m.index!;
       let end = i;
       const tag = /<\/?div\b/g;
       tag.lastIndex = i;

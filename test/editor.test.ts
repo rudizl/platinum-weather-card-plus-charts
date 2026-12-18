@@ -137,9 +137,7 @@ describe('every editor sub-section is reachable', () => {
 
   it('names a sub-editor method for each', () => {
     for (const key of dispatched) {
-      const method = `_${key.replace(/^section_/, 'section')}Editor`
-        .replace(/section(\w)/, (_, c) => `section${c.toUpperCase()}`);
-      // the naming isn't perfectly regular, so just check something renders it
+      // the naming of the methods isn't regular, so just check something renders it
       expect(editorSource, `${key} has no renderer`).toMatch(
         new RegExp(`case '${key}':[\\s\\S]{0,120}subel\\.push`),
       );
