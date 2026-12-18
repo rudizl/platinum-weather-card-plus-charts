@@ -73,7 +73,6 @@ export function baseConfig(extra: Partial<WeatherCardConfig> = {}): WeatherCardC
 // Renders the card and waits for Lit to finish, returning the shadow root.
 // The card as the tests reach into it: its public API, and whatever private field a test reads. Each test casts it to the
 // shape it needs, so it is typed loosely here.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type CardElement = HTMLElement & { setConfig: (c: WeatherCardConfig) => void; hass: unknown; updateComplete: Promise<unknown> } & any;
 
 export async function renderCard(config: WeatherCardConfig, hass: ReturnType<typeof makeHass>): Promise<CardElement> {
@@ -176,7 +175,6 @@ export function choice(box: Element, key: string): { values: string[]; value: st
 // For the tests that look at what the card decided rather than at what it drew (they came from the review of 2.7): a loose type for the
 // card, a clean slate before each test with icon packs that load at once and are empty (unless a test gives a loader of its own), and
 // the plan of the effects.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Any = any;
 export function clean(): void {
   beforeEach(() => { forgetSharedState(); _forgetPacks(); _setLoader(async () => ({ default: {} })); });

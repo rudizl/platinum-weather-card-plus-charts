@@ -12,7 +12,7 @@ import { readableOn } from './contrast';
 import { iconData } from './icon-packs';
 import { CARD_VERSION, SLOT_DEFAULTS } from './const';
 import { WeatherCardConfig, layoutOverview, layoutOrientation, layoutDays, extendedDays, sectionType, timeFormat, sectionNames, pressureDecimals, HassCustomElement } from './types';
-import { customElement, property, state } from 'lit/decorators';
+import { customElement, property, state } from 'lit/decorators.js';
 
 // What a picker offers (see _PICKER_RULES in the editor): a sensor by its device class, its unit or its name, a weather entity by the attribute that the field reads.
 type PickerRule = {

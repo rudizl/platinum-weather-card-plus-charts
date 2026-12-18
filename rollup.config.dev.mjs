@@ -1,10 +1,9 @@
-import typescript from 'rollup-plugin-typescript2';
-import keysTransformer from 'ts-transformer-keys/transformer';
-import commonjs from 'rollup-plugin-commonjs';
-import nodeResolve from 'rollup-plugin-node-resolve';
+import commonjs from '@rollup/plugin-commonjs';
+import nodeResolve from '@rollup/plugin-node-resolve';
 import serve from 'rollup-plugin-serve';
 import json from '@rollup/plugin-json';
 import { writePacks } from './scripts/build-icons.mjs';
+import { ts } from './rollup.config.mjs';
 
 // npm start: the card and its icon packs in dev/, not minified, rebuilt on every change to src/ and served on port 5000.
 // dev/ is ignored by git, so dist/ only ever changes in a release build. Point a resource of a test instance at
@@ -23,12 +22,9 @@ export default {
   },
   plugins: [
     { name: 'icon-packs', buildStart() { writePacks('dev'); } },
-    nodeResolve({}),
+    nodeResolve(),
     commonjs(),
-    typescript({ check: false, transformers: [service => ({
-      before: [ keysTransformer(service.getProgram()) ],
-      after: []
-    })] }),
+    ts(),
     json(),
     serve({
       contentBase: './dev',
