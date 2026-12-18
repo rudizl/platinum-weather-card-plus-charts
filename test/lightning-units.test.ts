@@ -18,7 +18,12 @@ async function card(state: string, unit: string | undefined, extra: Record<strin
     makeHass({ 'sensor.ld': { state, attributes: attrs } }))) as Card;
 }
 const row = (el: Card) => el.shadowRoot?.querySelector('.warning-row') as HTMLElement | null;
-const level = (el: Card) => { const r = row(el); return !r ? 'none' : r.classList.contains('level-red') ? 'red' : r.classList.contains('level-orange') ? 'amber' : 'yellow'; };
+// in the soft style (the default since 2.7) a storm beyond 30 km is a small pill, not a row: the yellow level
+const level = (el: Card) => {
+  const r = row(el);
+  if (!r) return el.shadowRoot?.querySelector('.warning-pill') ? 'yellow' : 'none';
+  return r.classList.contains('level-red') ? 'red' : r.classList.contains('level-orange') ? 'amber' : 'yellow';
+};
 const text = (el: Card) => (row(el)?.querySelector('.warning-text')?.textContent ?? '').trim();
 
 describe('a detector in miles', () => {
@@ -40,6 +45,16 @@ describe('a detector in miles', () => {
   it('a range that was set keeps the unit of the entity, as it always had: 45 is 45 mi', async () => {
     expect(level(await card('40', 'mi', { option_lightning_max_distance: 45 }))).toBe('yellow');
     expect(level(await card('46', 'mi', { option_lightning_max_distance: 45 }))).toBe('none');
+  });
+});
+
+describe('the flashes of the effects', () => {
+  it('are given the distance in kilometres, as their name says: 20 mi is 32 km', async () => {
+    const el = (await card('20', 'mi')) as unknown as { _lightningDistance: () => { distance: number; km: number; unit: string } | null };
+    const d = el._lightningDistance()!;
+    expect(d.distance).toBe(20);
+    expect(d.unit).toBe('mi');
+    expect(d.km).toBeCloseTo(32.19, 1);
   });
 });
 

@@ -12,7 +12,8 @@ async function mount(rate: string, unit: string) {
     makeHass({ 'sensor.c': { state: 'cloudy' }, 'sun.sun': { state: 'above_horizon', attributes: { elevation: 30 } },
       'sensor.r': { state: rate, attributes: { unit_of_measurement: unit } } }))) as HTMLElement & { forecastRainRate: number | null };
 }
-const icon = (el: HTMLElement) => (el.shadowRoot!.querySelector('.big-icon img')?.getAttribute('src') ?? '').split('/').pop()!.split('?')[0];
+// In 2.7 the tests get an empty icon pack, so the name of the icon is read from data-icon, as test/review-2.7/04 does.
+const icon = (el: HTMLElement) => (el.shadowRoot!.querySelector('.overview-section img')?.getAttribute('data-icon') ?? '').split('/').pop()!.split('?')[0];
 
 describe('a rain gauge in another unit', () => {
   beforeEach(() => forgetSharedState());

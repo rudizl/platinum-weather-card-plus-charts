@@ -1,6 +1,6 @@
 {
   "name": "platinum-weather-card-plus-charts",
-  "version": "2.6.1",
+  "version": "2.7.0",
   "description": "platinum-weather-card",
   "keywords": [
     "home-assistant",
@@ -55,9 +55,10 @@
   },
   "scripts": {
     "start": "rollup -c rollup.config.dev.js --watch",
-    "build": "npm run lint && npm run typecheck && npm run test && npm run rollup",
+    "build": "npm run lint:strict && npm run typecheck && npm run test && npm run rollup",
     "lint": "eslint src/*.ts",
-    "rollup": "rollup -c",
+    "lint:strict": "eslint --max-warnings 0 src/*.ts",
+    "rollup": "node scripts/build-icons.mjs && rollup -c",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",

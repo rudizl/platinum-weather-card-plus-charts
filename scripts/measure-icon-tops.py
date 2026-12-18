@@ -7,14 +7,14 @@ the three channels). An animated icon is sampled over ten frames and its highest
 is not cut by a raise. The sun (clear-day) starts at 2.5 px; an icon that starts lower than that by more than a pixel is raised by a
 viewBox. Needs Python 3, Playwright with Chromium, and Pillow; not part of the build.
 
-    python3 scripts/measure-icon-tops.py s  [ICON_DIR] [OUT.json]   # the static icons, one frame each
-    python3 scripts/measure-icon-tops.py a1 [ICON_DIR] [OUT.json]   # the first half of the animated ones
-    python3 scripts/measure-icon-tops.py a2 [ICON_DIR] [OUT.json]   # the second half (each part fits in a few minutes)
+    python3 scripts/measure-icon-tops.py s  icons/static   [OUT.json]   # the static icons, one frame each
+    python3 scripts/measure-icon-tops.py a1 icons/animated [OUT.json]   # the first half of the animated ones
+    python3 scripts/measure-icon-tops.py a2 icons/animated [OUT.json]   # the second half (each part fits in a few minutes)
 """
 import asyncio, json, os, io, re, sys
 from playwright.async_api import async_playwright
 from PIL import Image
-D=sys.argv[2] if len(sys.argv)>2 else '/tmp/m2/dist'; OUT=sys.argv[3] if len(sys.argv)>3 else '/tmp/svgbox.json'; DSF=4
+D=sys.argv[2] if len(sys.argv)>2 else 'icons/animated'; OUT=sys.argv[3] if len(sys.argv)>3 else '/tmp/svgbox.json'; DSF=4
 BG=(28,28,28)
 # the box of the big icon, as the card draws it: 140 by 120, the picture contained and centred, on the background of a dark card
 HTML='''<html><body style="margin:0;background:rgb(28,28,28)"><img id="i" src="file://{f}" style="width:140px;height:120px;object-fit:contain;object-position:center;display:block"></body></html>'''

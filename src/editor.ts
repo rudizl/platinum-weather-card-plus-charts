@@ -1,13 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { LitElement, html, TemplateResult, css, CSSResultGroup } from 'lit';
+import { LitElement, html, svg, TemplateResult, css, CSSResultGroup } from 'lit';
 import { HomeAssistant, fireEvent, LovelaceCardEditor } from 'custom-card-helpers';
 
 import { keys } from 'ts-transformer-keys';
 
-import { mdiPencil, mdiArrowDown, mdiArrowUp, mdiApplicationEditOutline } from '@mdi/js';
+import { mdiPencil, mdiArrowDown, mdiArrowUp, mdiArrowLeft } from '@mdi/js';
 
 import { tEditor } from './translations';
 import { kmPer } from './distance';
+import { readableOn } from './contrast';
+import { iconData } from './icon-packs';
+import { CARD_VERSION, SLOT_DEFAULTS } from './const';
 import { WeatherCardConfig, layoutOverview, layoutOrientation, layoutDays, extendedDays, sectionType, timeFormat, sectionNames, pressureDecimals, HassCustomElement } from './types';
 import { customElement, property, state } from 'lit/decorators';
 
@@ -33,37 +36,21 @@ export class WeatherCardEditor extends LitElement implements LovelaceCardEditor 
 
   @state() private _subElementEditor: string | undefined = undefined;
 
+  // „Ново в 2.7“ (2.7): the two options as they were before „Опитай“, while it is tried, and whether this browser has hidden the card.
+  @state() private _whatsNewBefore?: { icon_pack?: unknown; option_effects?: unknown };
+  @state() private _whatsNewHidden = WeatherCardEditor._whatsNewSeen();
+
   private _initialized = false;
   private _config_version = 8;
 
   public setConfig(config: WeatherCardConfig): void {
-    this._config = config;
-    let changed = false;
-    if (this._section_order === null) {
-      this._config = {
-        ...this._config,
-        ['section_order']: sectionNames,
-      }
-      changed = true;
-    } else {
-      // check for extra entries
-      this._config.section_order.forEach((section: sectionType) => {
-        if (!(sectionNames.includes(section))) {
-          const idx = this._config?.section_order.indexOf(section);
-          if (idx !== undefined && idx !== -1) {
-            this._config?.section_order.splice(idx, 1);
-          }
-          changed = true;
-        }
-      });
-      // check for missing entries
-      sectionNames.forEach((section: sectionType) => {
-        if (this._config && !(this._config.section_order.includes(section))) {
-          this._config.section_order.push(section);
-          changed = true;
-        }
-      });
-    }
+    // Home Assistant hands over a frozen configuration, all the way down (#92): nothing here writes into it. A section_order of the card's
+    // sections, each once, is a new array in a new object; the one given is only read.
+    const given: unknown[] = Array.isArray(config.section_order) ? config.section_order : [];
+    const order = given.filter((s): s is sectionType => (sectionNames as unknown[]).includes(s));
+    for (const section of sectionNames as sectionType[]) if (!order.includes(section)) order.push(section);
+    const changed = !Array.isArray(config.section_order) || order.length !== given.length || order.some((s, i) => s !== given[i]);
+    this._config = changed ? { ...config, section_order: order } : config;
 
     if (changed) {
       fireEvent(this, 'config-changed', { config: this.sortObjectByKeys(this._config) });
@@ -614,6 +601,20 @@ get _forecast_type(): string {
     return this._config?.icon_pack || 'default';
   }
 
+  // the weather effects behind the card: what the card reads, so a word it does not know shows as the default
+  get _option_effects(): string {
+    const v = this._config?.option_effects;
+    return v === 'subtle' || v === 'full' ? v : 'off';
+  }
+
+  get _option_warning_style(): string {
+    return this._config?.option_warning_style === 'classic' ? 'classic' : 'soft';
+  }
+
+  get _option_effects_area(): string {
+    return this._config?.option_effects_area === 'card' ? 'card' : 'overview';
+  }
+
   get _icon_pack_path(): string {
     return this._config?.icon_pack_path || '';
   }
@@ -684,25 +685,8 @@ get _forecast_type(): string {
 
   get _optional_entities(): TemplateResult {
     const entities = new Set();
-    for (const slot of
-      [
-        this._config?.slot_l1 || 'forecast_max' as string,
-        this._config?.slot_l2 || 'forecast_min' as string,
-        this._config?.slot_l3 || 'wind' as string,
-        this._config?.slot_l4 || 'pressure' as string,
-        this._config?.slot_l5 || 'sun_next' as string,
-        this._config?.slot_l6 || 'remove' as string,
-        this._config?.slot_l7 || 'remove' as string,
-        this._config?.slot_l8 || 'remove' as string,
-        this._config?.slot_r1 || 'popforecast' as string,
-        this._config?.slot_r2 || 'humidity' as string,
-        this._config?.slot_r3 || 'uv_summary' as string,
-        this._config?.slot_r4 || 'fire_danger' as string,
-        this._config?.slot_r5 || 'sun_following' as string,
-        this._config?.slot_r6 || 'remove' as string,
-        this._config?.slot_r7 || 'remove' as string,
-        this._config?.slot_r8 || 'remove' as string,
-      ]) {
+    // the defaults are those the card draws (#61)
+    for (const slot of Object.keys(SLOT_DEFAULTS).map((p) => (this._config as Record<string, unknown> | undefined)?.[`slot_${p}`] as string || SLOT_DEFAULTS[p])) {
       switch (slot) {
         case 'observed_max':
           entities.add('entity_observed_max');
@@ -751,6 +735,12 @@ get _forecast_type(): string {
           break;
         case 'uv_index':
           entities.add('entity_uv_index');
+          break;
+        case 'pm25':
+          entities.add('entity_pm25');
+          break;
+        case 'pm10':
+          entities.add('entity_pm10');
           break;
         case 'cloud_cover':
           entities.add('entity_solar_radiation');
@@ -941,6 +931,14 @@ get _forecast_type(): string {
         </ha-entity-picker>
       ` : '';
 
+    // the particulates (#42): only a concentration in µg/m³, which the slots band by the European index
+    const airPicker = (key: 'entity_pm25' | 'entity_pm10') => entities.has(key) ? html`
+        <ha-entity-picker .hass=${this.hass} .configValue=${key} .value=${this._config?.[key] || ''} .includeDomains=${['sensor']} .entityFilter=${this._filterFor(key)}
+          name=${key} label=${this._t(key)} allow-custom-entity @value-changed=${this._valueChangedPicker}>
+        </ha-entity-picker>` : '';
+    const entity_pm25 = airPicker('entity_pm25');
+    const entity_pm10 = airPicker('entity_pm10');
+
     const entity_moon = entities.has("entity_moon") ?
       html`
         <ha-entity-picker .hass=${this.hass} .configValue=${'entity_moon'} .value=${this._entity_moon} .includeDomains=${['sensor']} .entityFilter=${this._filterFor('entity_moon')}
@@ -1091,6 +1089,8 @@ get _forecast_type(): string {
       ${entity_solar_radiation}
       ${entity_cloud_cover}
       ${entity_uv_index}
+      ${entity_pm25}
+      ${entity_pm10}
       ${entity_moon}
       ${entity_pop}
       ${entity_pos}
@@ -1177,109 +1177,10 @@ get _forecast_type(): string {
     `;
   }
 
-  private _optionOverviewEditor(): TemplateResult {
-    return html`
-      <div class="side-by-side">
-        <div>
-          <ha-entity-picker .hass=${this.hass} .configValue=${'entity_dew_point'} .value=${this._config?.entity_dew_point || ''} .includeDomains=${['sensor', 'weather']} .entityFilter=${this._filterFor('entity_dew_point')}
-            name="entity_dew_point" label=${this._t("entity_dew_point")} allow-custom-entity @value-changed=${this._valueChangedPicker}>
-          </ha-entity-picker>
-        </div>
-        <div>
-          <div class="toggle-row">
-              <span class=${this._config?.option_show_comfort ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_comfort'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("show_comfort")}</span>
-            </div>
-          <div class="help-text">${this._t("show_comfort_hint")}</div>
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div class="full-width">
-          <label class='mdc-label'>${this._t('condition_alignment')}</label>
-          <select class='ha-select-compat' .configValue=${'forecast_text_alignment'} .value=${this._forecast_text_alignment} @change=${this._valueChanged}>
-            <option value=""></option>
-            <option value="left">${this._t("align_left")}</option>
-            <option value="center">${this._t("align_center")}</option>
-            <option value="right">${this._t("align_right")}</option>
-          </select>
-        </div>
-        <div>
-          <label class='mdc-label'>${this._t('overview_layout')}</label>
-          <select class='ha-select-compat' .configValue=${'overview_layout'} .value=${this._overview_layout} @change=${this._valueChanged}>
-            <option value=""></option>
-            <option value="complete">${this._t("opt_complete")}</option>
-            <option value="observations">${this._t("opt_observations")}</option>
-            <option value="forecast">${this._t("opt_forecast")}</option>
-            <option value="title only">${this._t("opt_title_only")}</option>
-          </select>
-        </div>
-        </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_show_overview_decimals !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_overview_decimals'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("show_temp_decimals")}</span>
-            </div>
-        </div>
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_show_overview_separator !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_overview_separator'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("show_separator")}</span>
-            </div>
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._config?.option_local_forecast ? "pwc-switch active" : "pwc-switch"} .value=${'option_local_forecast'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("local_forecast")}</span>
-            </div>
-        </div>
-        ${this._config?.option_local_forecast === true ? html`
-        <div>
-          <div class="toggle-row">
-              <span class=${this._config?.option_local_forecast_verbose ? "pwc-switch active" : "pwc-switch"} .value=${'option_local_forecast_verbose'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("local_forecast_verbose")}</span>
-            </div>
-        </div>` : html`<div></div>`}
-      </div>
-      ${this._config?.option_local_forecast === true ? html`
-      <div class="side-by-side">
-        <div>
-          <label class='mdc-label'>${this._t('forecast_algorithm')}</label>
-          <select class='ha-select-compat' .configValue=${'option_forecast_algorithm'} .value=${this._option_forecast_algorithm} @change=${this._valueChanged}>
-            <option value="zambretti">Zambretti (1915)</option>
-            <option value="sager">Sager Weathercaster (1942)</option>
-          </select>
-          <div class="help-text">${this._t('forecast_algorithm_hint')}</div>
-        </div>
-        <div>
-          ${this._config?.option_forecast_algorithm === 'sager' ? html`
-          <ha-entity-picker .hass=${this.hass} .configValue=${'entity_wind_bearing_6h'} .value=${this._config?.entity_wind_bearing_6h || ''} .includeDomains=${['sensor']} .entityFilter=${this._filterFor('entity_wind_bearing_6h')}
-            name="entity_wind_bearing_6h" label=${this._t("entity_wind_bearing_6h")} allow-custom-entity @value-changed=${this._valueChangedPicker}>
-          </ha-entity-picker>
-          <div class="help-text">${this._t("entity_wind_bearing_6h_hint")}</div>` : html``}
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <ha-input type="number" label=${this._t("forecast_altitude")} .value=${this._config?.option_forecast_altitude ?? ''} .configValue=${'option_forecast_altitude'} @input=${this._valueChangedNumber}>
-          </ha-input>
-          <div class="help-text">${this._t("forecast_altitude_hint")}</div>
-        </div>
-        <div>
-          <ha-input type="number" label=${this._t("trend_window")} .value=${this._config?.option_trend_window_hours ?? ''} .configValue=${'option_trend_window_hours'} @input=${this._valueChangedNumber}>
-          </ha-input>
-          <div class="help-text">${this._t("trend_window_hint")}</div>
-        </div>
-      </div>` : html``}
-    `;
-  }
 
   private _hourlyForecastOptions(): TemplateResult {
     const hasEntity = !!this._config?.entity_hourly;
     return html`
-      <label class="label">${this._t("hourly_heading")}</label>
       <div class="side-by-side">
         <ha-entity-picker .hass=${this.hass} .value=${this._config?.entity_hourly || ''}
           .configValue=${'entity_hourly'} @value-changed=${this._valueChangedPicker}
@@ -1450,43 +1351,14 @@ get _forecast_type(): string {
     `;
   }
 
+  // The labels come from the translations, slot_opt_<value> (#70); the four custom entities share one, numbered.
+  private static readonly _SLOT_MENU = ['humidity', 'rainfall', 'rain_rate', 'uv_index', 'pm25', 'pm10', 'pressure', 'wind', 'wind_gust', 'wind_kt',
+    'visibility', 'observed_max', 'observed_min', 'forecast_max', 'forecast_min', 'temp_next', 'temp_following', 'temp_maximums', 'temp_minimums',
+    'sun_next', 'sun_following', 'moon', 'cloud_cover', 'pop', 'popforecast', 'possible_today', 'possible_tomorrow', 'uv_summary', 'fire_danger',
+    'custom1', 'custom2', 'custom3', 'custom4', 'empty', 'remove'];
   private _slotOptions(currentValue: string): TemplateResult {
-    const opts: Array<[string, string]> = [
-      ['humidity',          'Current humidity'],
-      ['rainfall',          "Today's recorded rainfall"],
-      ['rain_rate',         'How hard it is raining now'],
-      ['uv_index',          'Measured UV index'],
-      ['pressure',          'Current air pressure'],
-      ['wind',              'Current wind conditions'],
-      ['wind_gust',         'Current wind gust'],
-      ['wind_kt',           'Current wind conditions kts'],
-      ['visibility',        'Current visibility'],
-      ['observed_max',      "Today's observed max"],
-      ['observed_min',      "Today's observed min"],
-      ['forecast_max',      "Today's forecast max"],
-      ['forecast_min',      "Today's forecast min"],
-      ['temp_next',         'Next temp min/max'],
-      ['temp_following',    'Following temp min/max'],
-      ['temp_maximums',     'Observed/forecast max'],
-      ['temp_minimums',     'Observed/forecast min'],
-      ['sun_next',          'Next sun rise/set time'],
-      ['sun_following',     'Following sun rise/set time'],
-      ['moon',              'Moon phase'],
-      ['cloud_cover',       'Cloud cover'],
-      ['pop',               'Chance of rain'],
-      ['popforecast',       'Rainfall forecast'],
-      ['possible_today',    "Today's forecast rainfall"],
-      ['possible_tomorrow', "Tomorrow's forecast rainfall"],
-      ['uv_summary',        "Today's uv forecast"],
-      ['fire_danger',       "Today's fire danger"],
-      ['custom1',           'Custom entity 1'],
-      ['custom2',           'Custom entity 2'],
-      ['custom3',           'Custom entity 3'],
-      ['custom4',           'Custom entity 4'],
-      ['empty',             'Blank slot'],
-      ['remove',            'Remove slot'],
-    ];
-    return html`${opts.map(([v, l]) => html`<option value="${v}" ?selected=${currentValue === v}>${l}</option>`)}`;
+    const label = (v: string) => /^custom\d$/.test(v) ? this._t('slot_opt_custom').replace('{n}', v.slice(-1)) : this._t(`slot_opt_${v}`);
+    return html`${WeatherCardEditor._SLOT_MENU.map((v) => html`<option value="${v}" ?selected=${currentValue === v}>${label(v)}</option>`)}`;
   }
 
   private _sectionSlotsEditor(): TemplateResult {
@@ -1608,107 +1480,6 @@ get _forecast_type(): string {
     `;
   }
 
-  private _optionSlotsEditor(): TemplateResult {
-    return html`
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_today_temperature_decimals !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_today_temperature_decimals'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("today_temp_decimals")}</span>
-            </div>
-        </div>
-        <div>
-          <label class='mdc-label'>${this._t('pressure_decimals')}</label>
-          <select class='ha-select-compat' .configValue=${'option_pressure_decimals'} .value=${this._option_pressure_decimals !== null ? String(this._option_pressure_decimals) : ''} @change=${this._valueChanged}>
-            <option value=""></option>
-            <option value="0">0</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-          </select>
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <label class='mdc-label'>${this._t('wind_decimals')}</label>
-          <select class='ha-select-compat' .configValue=${'option_wind_decimals'} .value=${this._option_wind_decimals !== null ? String(this._option_wind_decimals) : ''} @change=${this._valueChanged}>
-            <option value=""></option>
-            <option value="0">0</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-          </select>
-          <div class="help-text">${this._t('wind_decimals_hint')}</div>
-        </div>
-        <div></div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_today_rainfall_decimals !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_today_rainfall_decimals'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("today_rain_decimals")}</span>
-            </div>
-        </div>
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_forecast_decimals !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_forecast_decimals'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("forecast_temp_decimals")}</span>
-            </div>
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_show_forecast_pop !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_forecast_pop'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("show_forecast_pop")}</span>
-            </div>
-        </div>
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_show_forecast_wind === true ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_forecast_wind'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("show_forecast_wind")}</span>
-            </div>
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_show_gust_in_wind !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_gust_in_wind'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("show_gust_in_wind")}</span>
-            </div>
-        </div>
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_color_fire_danger !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_color_fire_danger'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("colour_fire_danger")}</span>
-            </div>
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._config?.option_wind_bearing_icon ? "pwc-switch active" : "pwc-switch"} .value=${'option_wind_bearing_icon'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("wind_bearing_icon")}</span>
-            </div>
-        </div>
-        <div>
-          <div class="toggle-row">
-              <span class=${this._config?.option_moon_icon_only ? "pwc-switch active" : "pwc-switch"} .value=${'option_moon_icon_only'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("moon_icon_only")}</span>
-            </div>
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._config?.option_slot_tap_more_info !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_slot_tap_more_info'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("slot_tap_more_info")}</span>
-            </div>
-        </div>
-        </div>
-        </div>
-      </div>
-    `;
-  }
 
   private _sectionDailyForecastEditor(): TemplateResult {
     const attr_names: TemplateResult[] = [];
@@ -1726,7 +1497,7 @@ get _forecast_type(): string {
       </ha-entity-picker>
       <label class='mdc-label'>${this._t('forecast_type')}</label>
       <select class='ha-select-compat' .configValue=${'forecast_type'} .value=${this._forecast_type} @change=${this._valueChanged}>
-        <option value=""></option>
+        <option value="">${this._t("opt_default")}</option>
         <option value="daily">${this._t("opt_daily")}</option>
         <option value="twice_daily">${this._t("opt_twice_daily")}</option>
       </select>
@@ -1806,8 +1577,18 @@ get _forecast_type(): string {
           </div>
         </div>
       </div>
-      ${this._option_show_precipitation_chart === true ? html`
+      ${this._option_show_temperature_chart === true || this._option_show_precipitation_chart === true ? html`
+      <!-- #73: the height on the left and, with the rain chart, the scale of the rain beside it; the height alone with the temperature only -->
       <div class="side-by-side">
+        <div>
+          <!-- #73: the height of the chart in px; empty is 75, as it was -->
+          <ha-input type="number" min="40" max="1000" step="1" label=${this._t("chart_height")}
+            .value=${this._config?.option_chart_height ?? ''}
+            .configValue=${'option_chart_height'} @change=${this._valueChangedNumber}>
+          </ha-input>
+          <div class="help-text">${this._t("chart_height_hint")}${this._new()}</div>
+        </div>
+        ${this._option_show_precipitation_chart === true ? html`
         <div>
           <!-- #47: the bars against at least this much rain; empty is 10 mm or 0.4 in, 0 the wettest day -->
           <ha-input type="number" min="0" step="any" label=${this._t("precip_chart_min")}
@@ -1815,18 +1596,273 @@ get _forecast_type(): string {
             .configValue=${'option_precip_chart_min'} @change=${this._valueChangedNumber}>
           </ha-input>
           <div class="help-text">${this._t("precip_chart_min_hint")}</div>
+        </div>` : html``}
+      </div>` : html``}
+    `;
+  }
+
+
+
+
+  // The parts of the pages of the editor, by topic (2.7). Each is the controls of a setting as they were in 2.6, moved and not rewritten; the keys do not change.
+
+  private _ovComfort(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <ha-entity-picker .hass=${this.hass} .configValue=${'entity_dew_point'} .value=${this._config?.entity_dew_point || ''} .includeDomains=${['sensor', 'weather']} .entityFilter=${this._filterFor('entity_dew_point')}
+            name="entity_dew_point" label=${this._t("entity_dew_point")} allow-custom-entity @value-changed=${this._valueChangedPicker}>
+          </ha-entity-picker>
+        </div>
+        <div>
+          <div class="toggle-row">
+              <span class=${this._config?.option_show_comfort ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_comfort'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("show_comfort")}</span>
+            </div>
+          <div class="help-text">${this._t("show_comfort_hint")}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _ovLayout(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div class="full-width">
+          <label class='mdc-label'>${this._t('condition_alignment')}</label>
+          <select class='ha-select-compat' .configValue=${'forecast_text_alignment'} .value=${this._forecast_text_alignment} @change=${this._valueChanged}>
+            <option value="">${this._t("opt_default")}</option>
+            <option value="left">${this._t("align_left")}</option>
+            <option value="center">${this._t("align_center")}</option>
+            <option value="right">${this._t("align_right")}</option>
+          </select>
+        </div>
+        <div>
+          <label class='mdc-label'>${this._t('overview_layout')}</label>
+          <select class='ha-select-compat' .configValue=${'overview_layout'} .value=${this._overview_layout} @change=${this._valueChanged}>
+            <option value="">${this._t("opt_default")}</option>
+            <option value="complete">${this._t("opt_complete")}</option>
+            <option value="observations">${this._t("opt_observations")}</option>
+            <option value="forecast">${this._t("opt_forecast")}</option>
+            <option value="title only">${this._t("opt_title_only")}</option>
+          </select>
+        </div>
+        </div>
+    `;
+  }
+
+  private _ovDecimals(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+              <span class=${this._option_show_overview_decimals !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_overview_decimals'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("show_temp_decimals")}</span>
+            </div>
+        </div>
+        <div>
+          <div class="toggle-row">
+              <span class=${this._option_show_overview_separator !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_overview_separator'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("show_separator")}</span>
+            </div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _lfSwitch(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+              <span class=${this._config?.option_local_forecast ? "pwc-switch active" : "pwc-switch"} .value=${'option_local_forecast'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("local_forecast")}</span>
+            </div>
+        </div>
+        ${this._config?.option_local_forecast === true ? html`
+        <div>
+          <div class="toggle-row">
+              <span class=${this._config?.option_local_forecast_verbose ? "pwc-switch active" : "pwc-switch"} .value=${'option_local_forecast_verbose'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("local_forecast_verbose")}</span>
+            </div>
+        </div>` : html`<div></div>`}
+      </div>
+    `;
+  }
+
+  private _lfDetails(): TemplateResult {
+    return html`
+      ${this._config?.option_local_forecast === true ? html`
+      <div class="side-by-side">
+        <div>
+          <label class='mdc-label'>${this._t('forecast_algorithm')}</label>
+          <select class='ha-select-compat' .configValue=${'option_forecast_algorithm'} .value=${this._option_forecast_algorithm} @change=${this._valueChanged}>
+            <option value="zambretti">Zambretti (1915)</option>
+            <option value="sager">Sager Weathercaster (1942)</option>
+          </select>
+          <div class="help-text">${this._t('forecast_algorithm_hint')}</div>
+        </div>
+        <div>
+          ${this._config?.option_forecast_algorithm === 'sager' ? html`
+          <ha-entity-picker .hass=${this.hass} .configValue=${'entity_wind_bearing_6h'} .value=${this._config?.entity_wind_bearing_6h || ''} .includeDomains=${['sensor']} .entityFilter=${this._filterFor('entity_wind_bearing_6h')}
+            name="entity_wind_bearing_6h" label=${this._t("entity_wind_bearing_6h")} allow-custom-entity @value-changed=${this._valueChangedPicker}>
+          </ha-entity-picker>
+          <div class="help-text">${this._t("entity_wind_bearing_6h_hint")}</div>` : html``}
+        </div>
+      </div>
+      <div class="side-by-side">
+        <div>
+          <ha-input type="number" label=${this._t("forecast_altitude")} .value=${this._config?.option_forecast_altitude ?? ''} .configValue=${'option_forecast_altitude'} @input=${this._valueChangedNumber}>
+          </ha-input>
+          <div class="help-text">${WeatherCardEditor._sentence(this._t("forecast_altitude_hint"))} ${this._t("forecast_altitude_relative")}</div>
+          ${this._haElevationOffer()}
+        </div>
+        <div>
+          <ha-input type="number" label=${this._t("trend_window")} .value=${this._config?.option_trend_window_hours ?? ''} .configValue=${'option_trend_window_hours'} @input=${this._valueChangedNumber}>
+          </ha-input>
+          <div class="help-text">${this._t("trend_window_hint")}</div>
         </div>
       </div>` : html``}
     `;
   }
 
-  private _optionDailyForecastEditor(): TemplateResult {
+  private _numTempPressure(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+              <span class=${this._option_today_temperature_decimals !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_today_temperature_decimals'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("today_temp_decimals")}</span>
+            </div>
+        </div>
+        <div>
+          <label class='mdc-label'>${this._t('pressure_decimals')}</label>
+          <select class='ha-select-compat' .configValue=${'option_pressure_decimals'} .value=${this._option_pressure_decimals !== null ? String(this._option_pressure_decimals) : ''} @change=${this._valueChanged}>
+            <option value="">${this._t("opt_default")}</option>
+            <option value="0">0</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+          </select>
+        </div>
+      </div>
+    `;
+  }
+
+  private _numWind(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <label class='mdc-label'>${this._t('wind_decimals')}</label>
+          <select class='ha-select-compat' .configValue=${'option_wind_decimals'} .value=${this._option_wind_decimals !== null ? String(this._option_wind_decimals) : ''} @change=${this._valueChanged}>
+            <option value="">${this._t("opt_default")}</option>
+            <option value="0">0</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+          </select>
+          <div class="help-text">${this._t('wind_decimals_hint')}</div>
+        </div>
+        <div></div>
+      </div>
+    `;
+  }
+
+  private _numAir(): TemplateResult {
+    if (!this._config?.entity_pm25 && !this._config?.entity_pm10) return html``;
+    return html`
+      <div class="toggle-row">
+        <span class=${this._config?.option_air_decimals === true ? "pwc-switch active" : "pwc-switch"} .value=${'option_air_decimals'} @click=${this._toggleVisibility}></span>
+        <span class="toggle-label">${this._t("air_decimals")}</span>
+      </div>
+    `;
+  }
+
+  private _numRainForecast(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+              <span class=${this._option_today_rainfall_decimals !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_today_rainfall_decimals'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("today_rain_decimals")}</span>
+            </div>
+        </div>
+        <div>
+          <div class="toggle-row">
+              <span class=${this._option_forecast_decimals !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_forecast_decimals'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("forecast_temp_decimals")}</span>
+            </div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _dailyPopWind(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+              <span class=${this._option_show_forecast_pop !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_forecast_pop'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("show_forecast_pop")}</span>
+            </div>
+        </div>
+        <div>
+          <div class="toggle-row">
+              <span class=${this._option_show_forecast_wind === true ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_forecast_wind'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("show_forecast_wind")}</span>
+            </div>
+        </div>
+      </div>
+    `;
+  }
+
+
+
+  private _readArrowMoon(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+              <span class=${this._config?.option_wind_bearing_icon ? "pwc-switch active" : "pwc-switch"} .value=${'option_wind_bearing_icon'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("wind_bearing_icon")}</span>
+            </div>
+        </div>
+        <div>
+          <div class="toggle-row">
+              <span class=${this._config?.option_moon_icon_only ? "pwc-switch active" : "pwc-switch"} .value=${'option_moon_icon_only'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("moon_icon_only")}</span>
+            </div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _readGustTap(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+              <span class=${this._option_show_gust_in_wind !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_show_gust_in_wind'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("show_gust_in_wind")}</span>
+            </div>
+        </div>
+        <div>
+          <div class="toggle-row">
+              <span class=${this._config?.option_slot_tap_more_info !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_slot_tap_more_info'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("slot_tap_more_info")}</span>
+            </div>
+        </div>
+      </div>
+    `;
+  }
+
+
+  private _dailyLayoutDays(): TemplateResult {
     return html`
       <div class="side-by-side">
         <div>
           <label class='mdc-label'>${this._t('daily_forecast_layout')}</label>
           <select class='ha-select-compat' .configValue=${'daily_forecast_layout'} .value=${this._daily_forecast_layout} @change=${this._valueChanged}>
-            <option value=""></option>
+            <option value="">${this._t("opt_default")}</option>
             <option value="horizontal">${this._t("opt_horizontal")}</option>
             <option value="vertical">${this._t("opt_vertical")}</option>
           </select>
@@ -1834,7 +1870,7 @@ get _forecast_type(): string {
         <div>
           <label class='mdc-label'>${this._t('daily_forecast_days')}</label>
         <select class='ha-select-compat' .configValue=${'daily_forecast_days'} .value=${this._daily_forecast_days !== null ? String(this._daily_forecast_days) : ''} @change=${this._valueChanged}>
-          <option value=""></option>
+          <option value="">${this._t("opt_default")}</option>
           <option value="1">1</option>
           <option value="2">2</option>
           <option value="3">3</option>
@@ -1846,12 +1882,17 @@ get _forecast_type(): string {
         </select>
         </div>
       </div>
+    `;
+  }
+
+  private _dailyExtendedDays(): TemplateResult {
+    return html`
       ${this._daily_forecast_layout === 'vertical' ? html`
       <div class="side-by-side">
         <div>
           <label class='mdc-label'>${this._t('daily_extended_days')}</label>
           <select class='ha-select-compat' .configValue=${'daily_extended_forecast_days'} @change=${this._valueChangedNumber}>
-          <option value=""></option>
+          <option value="">${this._t("opt_default")}</option>
           <option value="0">0</option>
           <option value="1">1</option>
           <option value="2">2</option>
@@ -1864,7 +1905,11 @@ get _forecast_type(): string {
         </div>
         <div></div>
       </div>` : html``}
+    `;
+  }
 
+  private _dailyTooltipsToday(): TemplateResult {
+    return html`
         <div class="side-by-side">
           <div>
             ${this._daily_forecast_layout !== 'vertical' ? html`
@@ -1880,6 +1925,11 @@ get _forecast_type(): string {
             </div>
           </div>
         </div>
+    `;
+  }
+
+  private _dailyDate(): TemplateResult {
+    return html`
         <div class="side-by-side">
           <div>
             <div class="toggle-row">
@@ -1888,21 +1938,56 @@ get _forecast_type(): string {
             </div>
           </div>
           </div>
+    `;
+  }
 
-        <div class="side-by-side">
-        ${this._daily_forecast_layout === 'vertical' ? html`<div>
-          <div class="toggle-row">
-              <span class=${this._option_daily_color_fire_danger !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_daily_color_fire_danger'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("colour_fire_danger")}</span>
-            </div>
-        </div>` : html``}
+  private _fireColourSlots(): TemplateResult {
+    return html`
+      <div class="side-by-side">
         <div>
+          ${this._config?.entity_fire_danger ? html`
+          <div class="toggle-row">
+              <span class=${this._option_color_fire_danger !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_color_fire_danger'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("colour_fire_danger_slots")}</span>
+            </div>` : html`
+          <div class="toggle-row disabled">
+              <span class=${this._option_color_fire_danger !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_color_fire_danger'}></span>
+              <span class="toggle-label">${this._t("colour_fire_danger_slots")}</span>
+            </div>
+          <div class="help-text">${this._t("choose_fire_danger_first")}</div>`}
         </div>
+        <div></div>
       </div>
     `;
   }
 
-  private _optionGlobalOptionsEditor(): TemplateResult {
+  private _fireColourDaily(): TemplateResult {
+    return html`
+        ${this._daily_forecast_layout === 'vertical' ? this._fireColourDailyRow() : html``}
+    `;
+  }
+
+  private _fireColourDailyRow(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          ${this._config?.entity_fire_danger_1 ? html`
+          <div class="toggle-row">
+              <span class=${this._option_daily_color_fire_danger !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_daily_color_fire_danger'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("colour_fire_danger_daily")}</span>
+            </div>` : html`
+          <div class="toggle-row disabled">
+              <span class=${this._option_daily_color_fire_danger !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_daily_color_fire_danger'}></span>
+              <span class="toggle-label">${this._t("colour_fire_danger_daily")}</span>
+            </div>
+          <div class="help-text">${this._t("choose_fire_danger_first")}</div>`}
+        </div>
+        <div></div>
+      </div>
+    `;
+  }
+
+  private _cardTitles(): TemplateResult {
     return html`
       <ha-input label=${this._t("card_title_1")} .value=${this._text_card_title} .configValue=${'text_card_title'}
         @input=${this._valueChanged}>
@@ -1910,34 +1995,16 @@ get _forecast_type(): string {
       <ha-input label=${this._t("card_title_2")} .value=${this._text_card_title_2} .configValue=${'text_card_title_2'}
         @input=${this._valueChanged}>
       </ha-input>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._option_static_icons !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_static_icons'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("show_static_icons")}</span>
-          </div>
-        </div>
-        <div>
-          <div class="toggle-row">
-              <span class=${this._config?.option_compact_slots ? "pwc-switch active" : "pwc-switch"} .value=${'option_compact_slots'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("compact_slots")}</span>
-            </div>
-        </div>
-      </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-              <span class=${this._config?.option_sun_overrides_icon !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_sun_overrides_icon'} @click=${this._toggleVisibility}></span>
-              <span class="toggle-label">${this._t("sun_overrides_icon")}</span>
-            </div>
-        </div>
-        <div></div>
-      </div>
+    `;
+  }
+
+  private _cardTimeLocale(): TemplateResult {
+    return html`
       <div class="side-by-side">
         <div>
           <label class='mdc-label'>${this._t('time_format')}</label>
           <select class='ha-select-compat' .configValue=${'option_time_format'} .value=${this._option_time_format ?? ''} @change=${this._valueChanged}>
-            <option value=""></option>
+            <option value="">${this._t("opt_default")}</option>
             <option value="system">${this._t("opt_system")}</option>
             <option value="12hour">${this._t("opt_12hour")}</option>
             <option value="24hour">${this._t("opt_24hour")}</option>
@@ -1965,6 +2032,25 @@ get _forecast_type(): string {
         </select>
         </div>
       </div>
+    `;
+  }
+
+  private _editorAllEntities(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+            <span class=${this._config?.option_editor_all_entities ? "pwc-switch active" : "pwc-switch"} .value=${'option_editor_all_entities'} @click=${this._toggleVisibility}></span>
+            <span class="toggle-label">${this._t("all_entities")}</span>
+          </div>
+          <div class="help-text">${this._t("all_entities_hint")}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _skyPyranometer(): TemplateResult {
+    return html`
       <div class="side-by-side">
         <div>
           <ha-entity-picker .hass=${this.hass} .configValue=${'entity_solar_radiation'} .value=${this._config?.entity_solar_radiation || ''} .includeDomains=${['sensor']} .entityFilter=${this._filterFor('entity_solar_radiation')}
@@ -1978,6 +2064,11 @@ get _forecast_type(): string {
           </ha-entity-picker>
         </div>
       </div>
+    `;
+  }
+
+  private _skyRain(): TemplateResult {
+    return html`
       <div class="side-by-side">
         <div>
           <ha-entity-picker .hass=${this.hass} .configValue=${'entity_rain_rate'} .value=${this._config?.entity_rain_rate || ''} .includeDomains=${['sensor']} .entityFilter=${this._filterFor('entity_rain_rate')}
@@ -1987,6 +2078,11 @@ get _forecast_type(): string {
         </div>
         <div></div>
       </div>
+    `;
+  }
+
+  private _skyElevations(): TemplateResult {
+    return html`
       ${this._config?.entity_solar_radiation ? html`
       <div class="side-by-side">
         <div>
@@ -2020,51 +2116,26 @@ get _forecast_type(): string {
             </div>
         </div>
       </div>` : html``}
-      <div class="side-by-side">
-        <div class="full-width">
-          <label class="label">${this._t("icon_pack")}</label>
-          <select class='ha-select-compat' .configValue=${'icon_pack'} .value=${this._icon_pack} @change=${this._valueChanged}>
-            <option value='default'>Default (built-in animated)</option>
-            <option value='meteocons-fill'>Meteocons — Fill (CDN, basmilius)</option>
-            <option value='meteocons-line'>Meteocons — Line (CDN, basmilius)</option>
-            <option value='ha-official'>Home Assistant official (CDN, scinos)</option>
-            <option value='wcc-2'>ammap Weather Icons (requires weather-chart-card)</option>
-            <option value='custom'>Custom path...</option>
-          </select>
-        </div>
-        ${this._icon_pack === 'custom' ? html`
-        <div class="full-width">
-          <ha-input .label=${this._t("icon_path")} .value=${this._icon_pack_path}
-            .configValue=${'icon_pack_path'} @change=${this._valueChanged}>
-          </ha-input>
-          <div class="help-text">${this._t("icon_path_hint")}</div>
-        </div>` : html``}
-      </div>
-      <div class="side-by-side">
-        <div>
-          <div class="toggle-row">
-            <span class=${this._config?.option_editor_all_entities ? "pwc-switch active" : "pwc-switch"} .value=${'option_editor_all_entities'} @click=${this._toggleVisibility}></span>
-            <span class="toggle-label">${this._t("all_entities")}</span>
-          </div>
-          <div class="help-text">${this._t("all_entities_hint")}</div>
-        </div>
-      </div>
-      <div style="padding: 8px 0 4px; font-weight: 500;">${this._t("actions")}</div>
-      <hui-action-editor
+    `;
+  }
+
+  private _interactions(): TemplateResult {
+    return html`
+      <hui-action-editor data-key="tap_action"
         .label=${this._t("tap_action")}
         .hass=${this.hass}
         .config=${this._tap_action}
         .actions=${["more-info","toggle","navigate","url","call-service","assist","none"]}
         @value-changed=${(ev) => this._valueChangedAction('tap_action', ev)}>
       </hui-action-editor>
-      <hui-action-editor
+      <hui-action-editor data-key="hold_action"
         .label=${this._t("hold_action")}
         .hass=${this.hass}
         .config=${this._hold_action}
         .actions=${["more-info","toggle","navigate","url","call-service","assist","none"]}
         @value-changed=${(ev) => this._valueChangedAction('hold_action', ev)}>
       </hui-action-editor>
-      <hui-action-editor
+      <hui-action-editor data-key="double_tap_action"
         .label=${this._t("double_tap_action")}
         .hass=${this.hass}
         .config=${this._double_tap_action}
@@ -2074,53 +2145,291 @@ get _forecast_type(): string {
     `;
   }
 
-  private _renderSubElementEditor(): TemplateResult {
-    const subel: TemplateResult[] = [
-      html`
-        <div class="header">
-          <div class="back-title">
-            <mwc-icon-button @click=${this._goBack}>
-              <ha-icon icon="mdi:arrow-left"></ha-icon>
-            </mwc-icon-button>
+  // A choice made by pressing a picture: the button carries configValue and value, as a select does, and the click may land on the picture in it.
+  private _pick(ev: Event): void {
+    this._valueChanged({ target: ev.currentTarget });
+  }
+
+  // The partly cloudy day of each pack, for its button: the built-in ones from their modules, the others from where the card takes them.
+  private _packPicture(pack: string): string | null {
+    const base = (() => { const u = import.meta.url.split('?')[0]; return u.substring(0, u.lastIndexOf('/') + 1); })();
+    const own = (file: string) => iconData(base, file, CARD_VERSION, () => this.requestUpdate()) ?? '';
+    switch (pack) {
+      case 'default': return own(this._option_static_icons === true ? 's-cloudy-2-day.svg' : 'a-cloudy-2-day.svg');
+      case 'photoreal': return own('p-partlycloudy-day.webp');
+      case 'meteocons-fill': return 'https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/fill/all/partly-cloudy-day.svg';
+      case 'meteocons-line': return 'https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/line/all/partly-cloudy-day.svg';
+      case 'ha-official': return 'https://cdn.jsdelivr.net/gh/scinos/lovelace-weather-icons@main/svg/partlycloudy.svg';
+      default: return null;
+    }
+  }
+
+  private static readonly _PACKS: [string, string][] = [
+    ['default', ''], ['photoreal', 'Photoreal'], ['meteocons-fill', 'Meteocons Fill'], ['meteocons-line', 'Meteocons Line'],
+    ['ha-official', 'Home Assistant'], ['custom', ''],
+  ];
+
+  // The height of the home that Home Assistant knows, offered beside an empty station altitude, taken with one press (#46). Never filled in on
+  // its own: with a barometer that already gives the relative pressure, a height would correct it twice, and fair weather would read as a storm.
+  // a hint written as a phrase gets its full stop when a second sentence follows it
+  private static _sentence(text: string): string {
+    return /[.!?։。…]$/.test(text.trim()) ? text : `${text.trim()}.`;
+  }
+
+  private _haElevationOffer(): TemplateResult {
+    const set = Number(this._config?.option_forecast_altitude);
+    const ha = Number((this.hass?.config as { elevation?: number } | undefined)?.elevation);
+    if ((isFinite(set) && set > 0) || !isFinite(ha) || ha <= 0) return html``;
+    const n = Math.round(ha);
+    return html`<button class="offer" .configValue=${'option_forecast_altitude'} .value=${n}
+      @click=${(ev: Event) => this._valueChangedNumber({ target: ev.currentTarget })}>${this._t('forecast_altitude_use_ha').replace('{n}', String(n))}</button>${this._new()}`;
+  }
+
+  private _apIconPack(): TemplateResult {
+    // wcc-2 went in 2.7 and is drawn as the default pack: it is shown as that
+    const chosen = this._icon_pack === 'wcc-2' ? 'default' : (this._icon_pack || 'default');
+    return html`
+      <label class="label">${this._t("icon_pack")}</label>
+      <div class="picker picker-packs" role="group" aria-label=${this._t("icon_pack")}>
+        ${WeatherCardEditor._PACKS.map(([pack, name]) => {
+          const picture = this._packPicture(pack);
+          const label = pack === 'default' ? this._t('opt_default') : pack === 'custom' ? this._t('icon_path') : name;
+          return html`
+          <button class="pick${chosen === pack ? ' chosen' : ''}" aria-pressed=${chosen === pack ? 'true' : 'false'} title=${label}
+            .configValue=${'icon_pack'} .value=${pack} @click=${this._pick}>
+            ${picture !== null
+              ? html`<img src=${picture} alt="" @error=${(e: Event) => ((e.currentTarget as HTMLElement).style.visibility = 'hidden')}>`
+              : html`<ha-icon icon="mdi:folder-image"></ha-icon>`}
+            <span>${label}${pack === 'photoreal' ? this._new() : ''}</span>
+          </button>`;
+        })}
+      </div>
+      ${this._icon_pack === 'custom' ? html`
+      <div class="side-by-side">
+        <div class="full-width">
+          <ha-input .label=${this._t("icon_path")} .value=${this._icon_pack_path}
+            .configValue=${'icon_pack_path'} @change=${this._valueChanged}>
+          </ha-input>
+          <div class="help-text">${this._t("icon_path_hint")}</div>
+        </div>
+      </div>` : html``}
+    `;
+  }
+
+  private _apStaticCompact(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <!-- the static icons are of the default pack: greyed, and no click, with any other, as the colours of the fire danger are without its entity -->
+          <div class="toggle-row${['default', 'wcc-2'].includes(this._icon_pack || 'default') ? '' : ' disabled'}">
+              ${['default', 'wcc-2'].includes(this._icon_pack || 'default')
+                ? html`<span class=${this._option_static_icons !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_static_icons'} @click=${this._toggleVisibility}></span>`
+                : html`<span class=${this._option_static_icons !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_static_icons'} aria-disabled="true"></span>`}
+              <span class="toggle-label">${this._t("show_static_icons")}</span>
           </div>
         </div>
-      `,
-    ];
-    switch (this._subElementEditor) {
-      case 'section_overview':
-        subel.push(this._sectionOverviewEditor());
-        break;
-      case 'option_overview':
-        subel.push(this._optionOverviewEditor());
-        break;
-      case 'section_warnings':
-        subel.push(this._sectionWarningsEditor());
-        break;
-      case 'section_extended':
-        subel.push(this._sectionExtendedEditor());
-        break;
-      case 'section_slots':
-        subel.push(this._sectionSlotsEditor());
-        break;
-      case 'option_slots':
-        subel.push(this._optionSlotsEditor());
-        break;
-      case 'section_daily_forecast':
-        subel.push(this._sectionDailyForecastEditor());
-        break;
-      case 'option_daily_forecast':
-        subel.push(this._optionDailyForecastEditor());
-        break;
-      case 'option_charts':
-        subel.push(this._optionChartsEditor());
-        break;
-      case 'option_hourly_forecast':
-        return this._hourlyForecastOptions();
-      case 'option_global_options':
-        subel.push(this._optionGlobalOptionsEditor());
-        break;
-    }
-    return html`${subel}`;
+        <div>
+          <div class="toggle-row">
+              <span class=${this._config?.option_compact_slots ? "pwc-switch active" : "pwc-switch"} .value=${'option_compact_slots'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("compact_slots")}</span>
+            </div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _apSunIcon(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <div class="toggle-row">
+              <span class=${this._config?.option_sun_overrides_icon !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_sun_overrides_icon'} @click=${this._toggleVisibility}></span>
+              <span class="toggle-label">${this._t("sun_overrides_icon")}</span>
+            </div>
+        </div>
+        <div></div>
+      </div>
+    `;
+  }
+
+  // A small dark card for each setting of the effects: nothing, a little cloud, and cloud, rain and stars.
+  private static _effectsPicture(level: string): TemplateResult {
+    return html`<svg viewBox="0 0 140 86" aria-hidden="true">
+      <rect width="140" height="86" rx="8" fill="#151a22"></rect>
+      ${level === 'subtle' ? svg`<ellipse cx="62" cy="24" rx="26" ry="9" fill="#fff" opacity="0.1"></ellipse><ellipse cx="110" cy="62" rx="30" ry="9" fill="#fff" opacity="0.08"></ellipse>` : ''}
+      ${level === 'full' ? svg`<circle cx="60" cy="12" r="1" fill="#fff" opacity=".8"></circle><circle cx="92" cy="9" r="1.1" fill="#fff" opacity=".7"></circle><circle cx="128" cy="20" r="1" fill="#fff" opacity=".6"></circle>
+        <ellipse cx="58" cy="26" rx="30" ry="10" fill="#cfd8e6" opacity="0.22"></ellipse><ellipse cx="100" cy="58" rx="36" ry="11" fill="#cfd8e6" opacity="0.18"></ellipse>
+        <g stroke="#9fc4ff" stroke-width="1.4" stroke-linecap="round" opacity=".7"><path d="M40 50l-3 8M56 56l-3 8M72 48l-3 8M88 60l-3 8M118 46l-3 8"></path></g>` : ''}
+      <circle cx="26" cy="30" r="10" fill="#f6c453"></circle>
+    </svg>`;
+  }
+
+  private _apEffects(): TemplateResult {
+    const level = this._option_effects;
+    const area = this._option_effects_area;
+    return html`
+      <div class="picker picker-effects" role="group" aria-label=${this._t("effects")}>
+        ${['off', 'subtle', 'full'].map((v) => html`
+          <button class="pick${level === v ? ' chosen' : ''}" aria-pressed=${level === v ? 'true' : 'false'}
+            .configValue=${'option_effects'} .value=${v} @click=${this._pick}>
+            ${WeatherCardEditor._effectsPicture(v)}<span>${this._t(`effects_${v}`)}</span>
+          </button>`)}
+      </div>
+      <label class="label">${this._t("effects_area")}${this._new()}</label>
+      <div class="segmented" role="group" aria-label=${this._t("effects_area")}>
+        ${['overview', 'card'].map((v) => html`
+          <button class="seg${area === v ? ' chosen' : ''}" aria-pressed=${area === v ? 'true' : 'false'}
+            .configValue=${'option_effects_area'} .value=${v} @click=${this._pick}>${this._t(`effects_area_${v}`)}</button>`)}
+      </div>
+      <div class="help-text">${this._t("effects_hint")}</div>
+    `;
+  }
+
+  private _warnStyle(): TemplateResult {
+    const style = this._option_warning_style;
+    const bolt = svg`<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>`;
+    const icon = (c: string) => html`<svg viewBox="0 0 24 24" fill="none" stroke=${c} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${bolt}</svg>`;
+    return html`
+      <label class="label">${this._t("warning_style")}${this._new()}</label>
+      <div class="picker picker-warnings" role="group" aria-label=${this._t("warning_style")}>
+        <button class="pick${style === 'soft' ? ' chosen' : ''}" aria-pressed=${style === 'soft' ? 'true' : 'false'}
+          .configValue=${'option_warning_style'} .value=${'soft'} @click=${this._pick}>
+          <span class="ws soft-bar">${icon('#ffb74d')}22 km</span>
+          <span class="ws soft-pill">${icon('#ffd54f')}41 km</span>
+          <span>${this._t("warning_style_soft")}</span>
+        </button>
+        <button class="pick${style === 'classic' ? ' chosen' : ''}" aria-pressed=${style === 'classic' ? 'true' : 'false'}
+          .configValue=${'option_warning_style'} .value=${'classic'} @click=${this._pick}>
+          <span class="ws classic-bar orange">${icon('#ff9800')}22 km</span>
+          <span class="ws classic-bar yellow">${icon('#ffc107')}41 km</span>
+          <span>${this._t("warning_style_classic")}</span>
+        </button>
+      </div>
+    `;
+  }
+
+  private _lfPressure(): TemplateResult {
+    return html`
+      <div class="side-by-side">
+        <div>
+          <ha-entity-picker .hass=${this.hass} .configValue=${'entity_pressure'} .value=${this._entity_pressure} .includeDomains=${['sensor', 'weather']} .entityFilter=${this._filterFor('entity_pressure')}
+            name="entity_pressure" label=${this._t("entity_pressure")} allow-custom-entity @value-changed=${this._valueChangedPicker}>
+          </ha-entity-picker>
+        </div>
+        <div>
+          <ha-entity-picker .hass=${this.hass} .configValue=${'entity_pressure_trend'} .value=${this._entity_pressure_trend} .includeDomains=${['sensor', 'binary_sensor']}
+            name="entity_pressure_trend" label=${this._t("entity_pressure_trend")} allow-custom-entity @value-changed=${this._valueChangedPicker}>
+          </ha-entity-picker>
+        </div>
+      </div>
+    `;
+  }
+
+
+  // The pages. A section has one page, for where its data come from; everything else is on five pages by topic.
+  private _pageOverview(): TemplateResult {
+    return html`${this._sectionOverviewEditor()}${this._ovComfort()}`;
+  }
+
+  private _pageDailyForecast(): TemplateResult {
+    return html`
+      ${this._sectionDailyForecastEditor()}
+      <div class="group-heading">${this._t("group_days")}</div>
+      ${this._dailyLayoutDays()}${this._dailyExtendedDays()}${this._dailyTooltipsToday()}${this._dailyDate()}${this._dailyPopWind()}
+    `;
+  }
+
+  private _topicAppearance(): TemplateResult {
+    return html`
+      <div class="group-heading">${this._t("group_icons")}</div>
+      ${this._apIconPack()}${this._apStaticCompact()}${this._apSunIcon()}
+      <div class="group-heading">${this._t("group_effects")}${this._new()}</div>
+      ${this._apEffects()}
+      <div class="group-heading">${this._t("group_overview")}</div>
+      ${this._ovLayout()}${this._ovDecimals()}
+      <div class="group-heading">${this._t("group_numbers")}</div>
+      ${this._numTempPressure()}${this._numWind()}${this._numRainForecast()}${this._numAir()}
+      <div class="group-heading">${this._t("group_readings")}</div>
+      ${this._readGustTap()}${this._readArrowMoon()}
+    `;
+  }
+
+  private _topicWarnings(): TemplateResult {
+    return html`
+      ${this._sectionWarningsEditor()}
+      ${this._airWarning()}
+      ${this._warnStyle()}
+      <div class="group-heading">${this._t("group_fire_danger")}</div>
+      ${this._fireColourSlots()}${this._fireColourDaily()}
+    `;
+  }
+
+  // the row in the warnings when the air is poor (#42), offered once a sensor of particulates is chosen
+  private _airWarning(): TemplateResult {
+    if (!this._config?.entity_pm25 && !this._config?.entity_pm10) return html``;
+    // only on a card that shows its warnings: with the section switched off the switch did nothing (my review of 2.7). The editor puts every
+    // section in section_order, so the switch of the section is what says whether the card has it.
+    if (this._config?.show_section_warnings === false) return html``;
+    return html`
+      <div class="toggle-row">
+        <span class=${this._config?.option_air_warning !== false ? "pwc-switch active" : "pwc-switch"} .value=${'option_air_warning'} @click=${this._toggleVisibility}></span>
+        <span class="toggle-label">${this._t("air_warning")}${this._new()}</span>
+      </div>
+      <div class="help-text">${this._t("air_warning_hint")}</div>
+    `;
+  }
+
+  private _topicSky(): TemplateResult {
+    return html`${this._skyPyranometer()}${this._skyElevations()}${this._skyRain()}`;
+  }
+
+  private _topicLocalForecast(): TemplateResult {
+    return html`
+      ${this._lfSwitch()}${this._lfDetails()}
+      <div class="group-heading">${this._t("group_barometer")}</div>
+      ${this._lfPressure()}
+    `;
+  }
+
+  private _topicCard(): TemplateResult {
+    return html`${this._cardTitles()}${this._cardTimeLocale()}${this._editorAllEntities()}`;
+  }
+
+  // The pages of the editor, each with its title. The names of 2.6 still lead somewhere, to where their settings went.
+  private static readonly _PAGE_ALIASES: Record<string, string> = {
+    option_overview: 'section_overview', section_warnings: 'topic_warnings', option_slots: 'topic_appearance', option_daily_forecast: 'section_daily_forecast',
+    option_charts: 'section_charts', option_hourly_forecast: 'section_hourly_forecast', option_global_options: 'topic_card', option_appearance: 'topic_appearance',
+  };
+
+  private _renderSubElementEditor(): TemplateResult {
+    const pages: Record<string, [string, () => TemplateResult]> = {
+      section_overview: ['overview_section', () => this._pageOverview()],
+      section_slots: ['slots_section', () => this._sectionSlotsEditor()],
+      section_daily_forecast: ['daily_forecast_section', () => this._pageDailyForecast()],
+      section_hourly_forecast: ['hourly_heading', () => this._hourlyForecastOptions()],
+      section_charts: ['charts_section', () => this._optionChartsEditor()],
+      section_extended: ['extended_section', () => this._sectionExtendedEditor()],
+      topic_appearance: ['topic_appearance', () => this._topicAppearance()],
+      topic_warnings: ['topic_warnings', () => this._topicWarnings()],
+      topic_sky: ['topic_sky', () => this._topicSky()],
+      topic_local_forecast: ['topic_local_forecast', () => this._topicLocalForecast()],
+      topic_card: ['topic_card', () => this._topicCard()],
+    };
+    const id = this._subElementEditor ?? '';
+    const page = pages[WeatherCardEditor._PAGE_ALIASES[id] ?? id];
+    if (!page) return html``;
+    return html`
+      <div class="header">
+        <div class="back-title">
+          <!-- Home Assistant's own button, as the arrows of the rows: the MWC elements are leaving its frontend -->
+          <ha-icon-button class="back-button" .path=${mdiArrowLeft} .label=${this.hass?.localize?.('ui.common.back') || 'Back'}
+            @click=${this._goBack}>
+          </ha-icon-button>
+          <span class="page-title">${this._t(page[0])}</span>
+        </div>
+      </div>
+      ${page[1]()}
+    `;
   }
 
   // What the picker of the cloud cover entity offers: a weather entity that gives a cloud cover, and a sensor in per cent. Not every sensor and every
@@ -2199,6 +2508,8 @@ get _forecast_type(): string {
       entity_pos_1: { classes: ['precipitation'], units: ['mm', 'in'] },
       entity_possible_tomorrow: { classes: ['precipitation'], units: ['mm', 'in'] },
       entity_uv_index: { unitMatch: /uv/i, weather: 'uv_index' },
+      entity_pm25: { classes: ['pm25'], units: ['\u03bcg/m\u00b3', '\u00b5g/m\u00b3', 'ug/m3'] },
+      entity_pm10: { classes: ['pm10'], units: ['\u03bcg/m\u00b3', '\u00b5g/m\u00b3', 'ug/m3'] },
       entity_visibility: { classes: ['distance'], units: ['km', 'mi', 'm'], weather: 'visibility' },
       entity_moon: { options: 'full_moon', name: /moon|луна|lune|mond|luna|maan|księż|měsíc|måne|місяц/i },
       entity_lightning_distance: { classes: ['distance'], units: ['km', 'mi', 'm'], name: WeatherCardEditor._LIGHTNING_NAME, strictName: true },
@@ -2286,164 +2597,165 @@ get _forecast_type(): string {
     return this._config?.show_section_charts !== false; //default on
   }
 
+  // A section on the first screen: its switch, its place in the order, and one button for its page.
+  private _sectionRow(block: string, showKey: string, on: boolean, icon: string, titleKey: string, edit: string, first: boolean, last: boolean, movable = true): TemplateResult {
+    return html`
+      <div class="section-flex section-row edit-${block.replace(/_/g, '-')}-section${on ? '' : ' off'}">
+        <div class="section-label">
+          <span class=${on ? "pwc-switch active" : "pwc-switch"} .value=${showKey} @click=${this._toggleVisibility}></span>
+          <ha-icon class="section-icon" icon=${icon}></ha-icon>
+          <div class="title-stack">
+            <span class="section-title">${this._t(titleKey)}${this._newBadge(block)}</span>
+            ${this._hint(block) ? html`<span class="row-summary">${this._hint(block)}</span>` : html``}
+          </div>
+        </div>
+        <div>
+          ${movable ? html`
+          <ha-icon-button class="down-icon" .value=${block} .path=${mdiArrowDown} .disabled=${last} @click="${this._moveDown}">
+          </ha-icon-button>
+          <ha-icon-button class="up-icon" .value=${block} .path=${mdiArrowUp} .disabled=${first} @click="${this._moveUp}">
+          </ha-icon-button>` : html`<div class="no-icon"></div><div class="no-icon"></div>`}
+          <ha-icon-button class="edit-icon" .value=${edit} .path=${mdiPencil} @click="${this._editSubmenu}">
+          </ha-icon-button>
+        </div>
+      </div>
+    `;
+  }
+
   private getConfigBlock(block: string, first: boolean, last: boolean): TemplateResult {
     switch (block) {
       case 'overview':
-        return html`
-          <div class="section-flex edit-overview-section">
-            <div class="section-label">
-              <span class=${this._show_section_overview !== false ? "pwc-switch active" : "pwc-switch"} .value=${'show_section_overview'} @click=${this._toggleVisibility}></span>
-              <ha-icon class="section-icon" icon="mdi:eye-outline"></ha-icon>
-              <span class="section-title">${this._t("overview_section")}</span>
-            </div>
-            <div>
-              <ha-icon-button class="down-icon" .value=${'overview'} .path=${mdiArrowDown} .disabled=${last} @click="${this._moveDown}">
-              </ha-icon-button>
-              <ha-icon-button class="up-icon" .value=${'overview'} .path=${mdiArrowUp} .disabled=${first} @click="${this._moveUp}">
-              </ha-icon-button>
-              <ha-icon-button class="edit-icon" .value=${'section_overview'} .path=${mdiPencil} @click="${this._editSubmenu}">
-              </ha-icon-button>
-              <ha-icon-button class="option-icon" .value=${'option_overview'} .path=${mdiApplicationEditOutline} @click="${this._editSubmenu}">
-              </ha-icon-button>
-            </div>
-          </div>
-        `;
+        return this._sectionRow(block, 'show_section_overview', this._show_section_overview !== false, 'mdi:eye-outline', 'overview_section', 'section_overview', first, last);
       case 'warnings':
-        return html`
-          <div class="section-flex edit-warnings-section">
-            <div class="section-label">
-              <span class=${this._config?.show_section_warnings !== false ? "pwc-switch active" : "pwc-switch"} .value=${'show_section_warnings'} @click=${this._toggleVisibility}></span>
-              <ha-icon class="section-icon" icon="mdi:alert-outline"></ha-icon>
-              <span class="section-title">${this._t("warnings_section")}</span>
-            </div>
-            <div>
-              <ha-icon-button class="down-icon" .value=${'warnings'} .path=${mdiArrowDown} .disabled=${last} @click="${this._moveDown}">
-              </ha-icon-button>
-              <ha-icon-button class="up-icon" .value=${'warnings'} .path=${mdiArrowUp} .disabled=${first} @click="${this._moveUp}">
-              </ha-icon-button>
-              <ha-icon-button class="edit-icon" .value=${'section_warnings'} .path=${mdiPencil} @click="${this._editSubmenu}">
-              </ha-icon-button>
-              <div class="no-icon"></div>
-            </div>
-          </div>
-        `;
+        // the section shows the warnings; what it warns of is the topic Warnings
+        return this._sectionRow(block, 'show_section_warnings', this._config?.show_section_warnings !== false, 'mdi:alert-outline', 'warnings_section', 'topic_warnings', first, last);
       case 'extended':
-        return html`
-          <div class="section-flex edit-extended-section">
-            <div class="section-label">
-              <span class=${this._show_section_extended !== false ? "pwc-switch active" : "pwc-switch"} .value=${'show_section_extended'} @click=${this._toggleVisibility}></span>
-              <ha-icon class="section-icon" icon="mdi:text-box-outline"></ha-icon>
-              <span class="section-title">${this._t("extended_section")}</span>
-            </div>
-            <div>
-              <ha-icon-button class="down-icon" .value=${'extended'} .path=${mdiArrowDown} .disabled=${last} @click="${this._moveDown}">
-              </ha-icon-button>
-              <ha-icon-button class="up-icon" .value=${'extended'} .path=${mdiArrowUp} .disabled=${first} @click="${this._moveUp}">
-              </ha-icon-button>
-              <ha-icon-button class="edit-icon" .value=${'section_extended'} .path=${mdiPencil} @click="${this._editSubmenu}">
-              </ha-icon-button>
-              <div class="no-icon"></div>
-            </div>
-          </div>
-        `;
+        return this._sectionRow(block, 'show_section_extended', this._show_section_extended !== false, 'mdi:text-box-outline', 'extended_section', 'section_extended', first, last);
       case 'slots':
-        return html`
-          <div class="section-flex edit-slots-section">
-            <div class="section-label">
-              <span class=${this._show_section_slots !== false ? "pwc-switch active" : "pwc-switch"} .value=${'show_section_slots'} @click=${this._toggleVisibility}></span>
-              <ha-icon class="section-icon" icon="mdi:view-grid-outline"></ha-icon>
-              <span class="section-title">${this._t("slots_section")}</span>
-            </div>
-            <div>
-              <ha-icon-button class="down-icon" .value=${'slots'} .path=${mdiArrowDown} .disabled=${last} @click="${this._moveDown}">
-              </ha-icon-button>
-              <ha-icon-button class="up-icon" .value=${'slots'} .path=${mdiArrowUp} .disabled=${first} @click="${this._moveUp}">
-              </ha-icon-button>
-              <ha-icon-button class="edit-icon" .value=${'section_slots'} .path=${mdiPencil} @click="${this._editSubmenu}">
-              </ha-icon-button>
-              <ha-icon-button class="option-icon" .value=${'option_slots'} .path=${mdiApplicationEditOutline} @click="${this._editSubmenu}">
-              </ha-icon-button>
-            </div>
-          </div>
-        `;
+        return this._sectionRow(block, 'show_section_slots', this._show_section_slots !== false, 'mdi:view-grid-outline', 'slots_section', 'section_slots', first, last);
       case 'daily_forecast':
-        return html`
-          <div class="section-flex edit-daily-forecast-section">
-            <div class="section-label">
-              <span class=${this._show_section_daily_forecast !== false ? "pwc-switch active" : "pwc-switch"} .value=${'show_section_daily_forecast'} @click=${this._toggleVisibility}></span>
-              <ha-icon class="section-icon" icon="mdi:calendar-week"></ha-icon>
-              <span class="section-title">${this._t("daily_forecast_section")}</span>
-            </div>
-            <div>
-              <ha-icon-button class="down-icon" .value=${'daily_forecast'} .path=${mdiArrowDown} .disabled=${last} @click="${this._moveDown}">
-              </ha-icon-button>
-              <ha-icon-button class="up-icon" .value=${'daily_forecast'} .path=${mdiArrowUp} .disabled=${first} @click="${this._moveUp}">
-              </ha-icon-button>
-              <ha-icon-button class="edit-icon" .value=${'section_daily_forecast'} .path=${mdiPencil} @click="${this._editSubmenu}">
-              </ha-icon-button>
-              <ha-icon-button class="option-icon" .value=${'option_daily_forecast'} .path=${mdiApplicationEditOutline} @click="${this._editSubmenu}">
-              </ha-icon-button>
-            </div>
-          </div>
-        `;
+        return this._sectionRow(block, 'show_section_daily_forecast', this._show_section_daily_forecast !== false, 'mdi:calendar-week', 'daily_forecast_section', 'section_daily_forecast', first, last);
       case 'charts':
-        return html`
-          <div class="section-flex edit-charts-section">
-            <div class="section-label">
-              <span class=${this._show_section_charts !== false ? "pwc-switch active" : "pwc-switch"} .value=${'show_section_charts'} @click=${this._toggleVisibility}></span>
-              <ha-icon class="section-icon" icon="mdi:chart-line"></ha-icon>
-              <span class="section-title">${this._t("charts_section")}</span>
-            </div>
-            <div>
-              <ha-icon-button class="down-icon" .value=${'charts'} .path=${mdiArrowDown} .disabled=${last} @click="${this._moveDown}">
-              </ha-icon-button>
-              <ha-icon-button class="up-icon" .value=${'charts'} .path=${mdiArrowUp} .disabled=${first} @click="${this._moveUp}">
-              </ha-icon-button>
-              <div class="no-icon"></div>
-              <ha-icon-button class="option-icon" .value=${'option_charts'} .path=${mdiApplicationEditOutline} @click="${this._editSubmenu}">
-              </ha-icon-button>
-            </div>
-          </div>
-        `;
+        return this._sectionRow(block, 'show_section_charts', this._show_section_charts !== false, 'mdi:chart-line', 'charts_section', 'section_charts', first, last);
       case 'hourly_forecast':
-        // A row of its own, but not a section: the hours are a view of the
-        // forecast, so there is nothing to reorder. Its switch, together with
-        // the daily forecast's, decides which view shows.
-        return html`
-          <div class="section-flex">
-            <div class="section-label">
-              <span class=${this._config?.show_section_hourly_forecast === true ? "pwc-switch active" : "pwc-switch"} .value=${'show_section_hourly_forecast'} @click=${this._toggleVisibility}></span>
-              <ha-icon class="section-icon" icon="mdi:clock-outline"></ha-icon>
-              <span class="section-title">${this._t("hourly_heading")}</span>
-            </div>
-            <div>
-              <div class="no-icon"></div>
-              <div class="no-icon"></div>
-              <div class="no-icon"></div>
-              <ha-icon-button class="edit-icon" .value=${'option_hourly_forecast'} .path=${mdiApplicationEditOutline} @click="${this._editSubmenu}">
-              </ha-icon-button>
-            </div>
-          </div>
-        `;
-      case 'global_options':
-        return html`
-          <div class="section-flex">
-            <div class="section-label">
-              <div class="visibility-spacer"></div>
-              <ha-icon class="section-icon" icon="mdi:cog"></ha-icon>
-              <span class="section-title">${this._t("global_options")}</span>
-            </div>
-            <div>
-              <div class="no-icon"></div>
-              <div class="no-icon"></div>
-              <div class="no-icon"></div>
-              <ha-icon-button class="edit-icon" .value=${'option_global_options'} .path=${mdiApplicationEditOutline} @click="${this._editSubmenu}">
-              </ha-icon-button>
-            </div>
-          </div>
-        `;
+        // A row of its own, but not a section: the hours are a view of the forecast, so there is nothing to reorder. Its switch, together with the daily
+        // forecast's, decides which view shows.
+        return this._sectionRow(block, 'show_section_hourly_forecast', this._config?.show_section_hourly_forecast === true, 'mdi:clock-outline', 'hourly_heading', 'section_hourly_forecast', first, last, false);
     }
     return html``;
+  }
+
+  // „Ново“ beside what 2.7 added, and on each row of the first screen how many new settings it holds. They stay through 2.7.x and go in 2.8.
+  private static readonly _NEW_IN: Record<string, string[]> = {
+    topic_appearance: ['icon_pack: photoreal', 'option_effects', 'option_effects_area'],
+    topic_warnings: ['option_air_warning', 'option_warning_style'],
+    topic_local_forecast: ['forecast_altitude from Home Assistant'],
+    slots: ['pm25 and pm10'],
+    charts: ['option_chart_height'],
+  };
+  private _new(n = 1): TemplateResult {
+    return html`<span class="badge-new">${n === 1 ? this._t('badge_new') : this._t('badge_new_count').replace('{n}', String(n))}</span>`;
+  }
+  private _newBadge(id: string): TemplateResult | string {
+    const n = WeatherCardEditor._NEW_IN[id]?.length ?? 0;
+    return n ? this._new(n) : '';
+  }
+
+  // „Ново в 2.7“ is shown while this card lacks the photoreal icons or the weather effects, until „Не показвай повече“ in this browser.
+  private static readonly _WHATS_NEW_KEY = `pwc-whats-new-${CARD_VERSION.split('.').slice(0, 2).join('.')}`;
+  private static _whatsNewSeen(): boolean {
+    try { return localStorage.getItem(WeatherCardEditor._WHATS_NEW_KEY) === '1'; } catch { return false; }
+  }
+  private _whatsNew(): TemplateResult {
+    const tried = this._whatsNewBefore !== undefined;
+    const has = this._config?.icon_pack === 'photoreal' && this._option_effects !== 'off';
+    if (this._whatsNewHidden || (has && !tried)) return html``;
+    return html`
+      <section class="whats-new" aria-labelledby="pwc-whats-new-title">
+        <div class="whats-new-head">
+          <span class="topic-tile whats-new-tile"><ha-icon icon="mdi:creation-outline"></ha-icon></span>
+          <h3 id="pwc-whats-new-title">${this._t('whats_new_title')}</h3>
+        </div>
+        <p>${this._t(tried ? 'whats_new_tried' : 'whats_new_body').replace('{save}', this._saveWord())}</p>
+        <div class="whats-new-actions">
+          <button class="whats-new-hide" @click=${this._whatsNewHide}>${this._t('whats_new_hide')}</button>
+          <button class="whats-new-primary" style=${this._onPrimary()} @click=${tried ? this._whatsNewUndo : this._whatsNewTry}>${this._t(tried ? 'whats_new_undo' : 'whats_new_try')}</button>
+        </div>
+      </section>`;
+  }
+  // The word on Home Assistant's own Save button, so the note names the button the user sees; our translation only when it does not say.
+  private _saveWord(): string {
+    let word: unknown;
+    try { word = (this.hass as unknown as { localize?: (key: string) => string })?.localize?.('ui.common.save'); } catch { word = undefined; }
+    return typeof word === 'string' && word.trim() !== '' && word !== 'ui.common.save' ? word : this._t('whats_new_save');
+  }
+  // White or black on the theme's primary colour, whichever stands out more; the theme's own text colour when the colour cannot be read.
+  private _onPrimary(): string {
+    let primary = '';
+    try { primary = getComputedStyle(this).getPropertyValue('--primary-color'); } catch { primary = ''; }
+    const text = readableOn(primary);
+    return text ? `color: ${text}` : '';
+  }
+  // Turns on what is missing, in the editor only: nothing is saved until Save, and Cancel drops it.
+  private _whatsNewTry(): void {
+    const cfg = { ...(this._config as Record<string, unknown>) };
+    this._whatsNewBefore = { icon_pack: cfg.icon_pack, option_effects: cfg.option_effects };
+    if (cfg.icon_pack !== 'photoreal') cfg.icon_pack = 'photoreal';
+    if (this._option_effects === 'off') cfg.option_effects = 'subtle';
+    this._whatsNewApply(cfg);
+  }
+  // Both options as they were before „Опитай“; one that was not set is not set again.
+  private _whatsNewUndo(): void {
+    const before = this._whatsNewBefore;
+    if (!before) return;
+    const cfg = { ...(this._config as Record<string, unknown>) };
+    for (const key of ['icon_pack', 'option_effects'] as const) {
+      if (before[key] === undefined) delete cfg[key]; else cfg[key] = before[key];
+    }
+    this._whatsNewBefore = undefined;
+    this._whatsNewApply(cfg);
+  }
+  private _whatsNewHide(): void {
+    try { localStorage.setItem(WeatherCardEditor._WHATS_NEW_KEY, '1'); } catch { /* without storage it shows again next time */ }
+    this._whatsNewHidden = true;
+  }
+  private _whatsNewApply(cfg: Record<string, unknown>): void {
+    this._config = cfg as WeatherCardConfig;
+    fireEvent(this, 'config-changed', { config: this.sortObjectByKeys(this._config) });
+  }
+
+  private static readonly _TOPICS: [string, string][] = [
+    ['topic_appearance', 'mdi:palette-outline'], ['topic_warnings', 'mdi:alert-outline'], ['topic_sky', 'mdi:weather-partly-cloudy'],
+    ['topic_local_forecast', 'mdi:gauge'], ['topic_card', 'mdi:card-text-outline'],
+  ];
+
+  private _topicRows(): TemplateResult {
+    return html`
+      <div class="topics-heading">${this._t('topics_heading')}</div>
+      <div class="settings-group">
+      ${WeatherCardEditor._TOPICS.map(([id, icon]) => html`
+        <button class="topic-row" .value=${id} data-topic=${id} @click=${this._editSubmenu}>
+          <span class="topic-tile"><ha-icon icon=${icon}></ha-icon></span>
+          <div class="title-stack topic-title">
+            <span class="section-title">${this._t(id)}${this._newBadge(id)}</span>
+            <span class="row-summary">${this._hint(id)}</span>
+          </div>
+          <ha-icon class="topic-chevron" icon="mdi:chevron-right"></ha-icon>
+        </button>`)}
+      </div>
+    `;
+  }
+
+  // A hint under the title of each row of the first screen: what is in that section or topic, so that one knows which to open (2.7). It says
+  // what is there rather than what it is set to, which the card beside the editor shows.
+  private static readonly _HINTS: Record<string, string> = {
+    warnings: 'hint_warnings', overview: 'hint_overview', extended: 'hint_extended', slots: 'hint_slots', daily_forecast: 'hint_daily_forecast',
+    hourly_forecast: 'hint_hourly_forecast', charts: 'hint_charts', topic_appearance: 'hint_topic_appearance', topic_warnings: 'hint_topic_warnings',
+    topic_sky: 'hint_topic_sky', topic_local_forecast: 'hint_topic_local_forecast', topic_card: 'hint_topic_card',
+  };
+  private _hint(id: string): string {
+    const key = WeatherCardEditor._HINTS[id];
+    return key ? this._t(key) : '';
   }
 
   protected render(): TemplateResult | void {
@@ -2456,15 +2768,25 @@ get _forecast_type(): string {
     const htmlConfig: TemplateResult[] = [];
     const slots = this._section_order || [];
 
-    htmlConfig.push(this.getConfigBlock('global_options', false, false));
+    htmlConfig.push(this._whatsNew());
+    htmlConfig.push(html`<div class="topics-heading">${this._t('sections_heading')}</div>`);
+    // the sections in one frame, as a list of the settings of Home Assistant is
+    const sectionRows: TemplateResult[] = [];
     slots.forEach((slot, index) => {
-      htmlConfig.push(this.getConfigBlock(slot, index === 0, index + 1 === slots.length));
-      // Directly beneath the forecast it belongs to, rather than at the end of
-      // the list where nobody would look for it.
+      sectionRows.push(this.getConfigBlock(slot, index === 0, index + 1 === slots.length));
+      // Directly beneath the forecast it belongs to, rather than at the end of the list where nobody would look for it.
       if (slot === 'daily_forecast') {
-        htmlConfig.push(this.getConfigBlock('hourly_forecast', false, false));
+        sectionRows.push(this.getConfigBlock('hourly_forecast', false, false));
       }
     });
+    htmlConfig.push(html`<div class="settings-group">${sectionRows}</div>`);
+    htmlConfig.push(this._topicRows());
+    // As in the cards of Home Assistant: what a tap does is not how the card looks, and comes last.
+    htmlConfig.push(html`
+      <ha-expansion-panel class="interactions" outlined .header=${this._t('interactions')}>
+        ${this._interactions()}
+      </ha-expansion-panel>
+    `);
 
     return html`${htmlConfig}`;
   }
@@ -2487,13 +2809,22 @@ get _forecast_type(): string {
     this._helpers = await (window as any).loadCardHelpers();
   }
 
+  // Whether a change would leave the configuration as it is. It looks at the configuration itself, where an empty field and a missing key
+  // are the same: comparing only with the field's getter let a cleared picker through as "no change" when the field had no getter (an
+  // undefined value against the undefined of a missing getter), so clearing it saved nothing (#99). A field with a getter also skips the
+  // value its getter shows for a missing key, as it always did, so a control that reports its shown default writes nothing.
+  private _unchanged(key: string, value: unknown): boolean {
+    if (((this._config as Record<string, unknown>)[key] ?? '') === (value ?? '')) return true;
+    return `_${key}` in this && this[`_${key}`] === value;
+  }
+
   private _valueChangedPicker(ev): void {
     if (!this._config || !this.hass) {
       return;
     }
     const target = ev.target;
     const value = ev.detail.value;
-    if (this[`_${target.configValue}`] === value) {
+    if (this._unchanged(target.configValue, value)) {
       return;
     }
     if (target.configValue) {
@@ -2585,7 +2916,7 @@ get _forecast_type(): string {
     const target = ev.target;
     // ha-select fires value-changed with ev.detail.value; inputs use target.value
     const value = ev.detail?.value !== undefined ? ev.detail.value : (target.checked !== undefined ? target.checked : target.value);
-    if (this[`_${target.configValue}`] === value) {
+    if (this._unchanged(target.configValue, value)) {
       return;
     }
     if (target.configValue) {
@@ -2608,11 +2939,13 @@ get _forecast_type(): string {
       return;
     }
     const target = ev.target;
-    if (this[`_${target.configValue}`] === target.value) {
+    if (this._unchanged(target.configValue, target.value)) {
       return;
     }
     if (target.configValue) {
       if (target.value === '' || target.value === null) {
+        // a copy: the configuration may be the frozen one Home Assistant gave (#92)
+        this._config = { ...this._config };
         delete this._config[target.configValue];
       } else {
         this._config = {
@@ -2625,6 +2958,211 @@ get _forecast_type(): string {
   }
 
   static styles: CSSResultGroup = css`
+    /* the first screen and the pages by topic (2.7) */
+    .section-row {
+      min-height: 48px;
+    }
+    .topics-heading, .group-heading {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--secondary-text-color);
+      margin: 18px 0 6px;
+    }
+    .topic-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 48px;
+      padding: 4px 0;
+      border: 0;
+      border-bottom: 1px solid var(--divider-color);
+      background: none;
+      color: var(--primary-text-color);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .topic-title {
+      flex: 1;
+    }
+    /* A hint on two lines made a row as tall as its text, so its title met the hint of the row above. The air is around the text, not the
+       row: a row of one line is as tall as its buttons and stays so; only a row whose text is taller grows by it. */
+    .title-stack {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 4px 0;
+    }
+    /* a hint wraps to a second line rather than lose its end beside the arrows; a third is cut */
+    .row-summary {
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--secondary-text-color);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .topic-chevron {
+      color: var(--secondary-text-color);
+    }
+    /* each topic on a tile of its own colour (2.7): coral, amber, blue, teal and slate, light enough for a white icon on either theme */
+    .whats-new {
+      border: 1px solid var(--primary-color);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+    .whats-new-head { display: flex; align-items: center; gap: 12px; }
+    .whats-new h3 { margin: 0; font-size: 1.05em; font-weight: 500; }
+    .whats-new p { margin: 10px 0; line-height: 1.5; color: var(--secondary-text-color); }
+    .whats-new .whats-new-tile { background: #3a7fd0; }
+    .whats-new-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .whats-new-actions button {
+      min-height: 40px;
+      padding: 0 16px;
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .whats-new-hide { background: transparent; border: none; color: var(--secondary-text-color); }
+    /* the text is set white or black from the primary colour (_onPrimary); this is for a colour that cannot be read */
+    .whats-new-primary { background: var(--primary-color); border: none; color: var(--text-primary-color, #fff); }
+    .badge-new {
+      display: inline-block;
+      margin-inline-start: 8px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 0.75em;
+      font-weight: 600;
+      vertical-align: middle;
+      color: var(--primary-color);
+      background: color-mix(in srgb, var(--primary-color) 16%, transparent);
+    }
+    /* round, as the icons of the Settings of Home Assistant; 36 px, as 40 was heavy in a row of 56 */
+    .topic-tile {
+      flex: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      --mdc-icon-size: 20px;
+      background: #67758a;
+    }
+    .topic-row[data-topic="topic_appearance"] .topic-tile { background: #d9694f; }
+    .topic-row[data-topic="topic_warnings"] .topic-tile { background: #bd8110; }
+    .topic-row[data-topic="topic_sky"] .topic-tile { background: #3a7fd0; }
+    .topic-row[data-topic="topic_local_forecast"] .topic-tile { background: #1b8f84; }
+    .topic-row[data-topic="topic_card"] .topic-tile { background: #67758a; }
+    /* a section that is off: dimmed, its switch and its pencil as they are */
+    .section-row.off .section-icon,
+    .section-row.off .title-stack,
+    .section-row.off .down-icon,
+    .section-row.off .up-icon {
+      opacity: 0.45;
+    }
+    /* choices made by pressing a picture */
+    .picker {
+      display: grid;
+      gap: 10px;
+      margin: 6px 0 14px;
+    }
+    .picker-packs { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+    .picker-effects { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .picker-warnings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pick {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 9px 6px 8px;
+      border: 1px solid var(--divider-color);
+      border-radius: 12px;
+      background: var(--secondary-background-color, transparent);
+      color: var(--primary-text-color);
+      font: 500 12.5px var(--paper-font-body1_-_font-family, inherit);
+      cursor: pointer;
+    }
+    .pick.chosen {
+      border: 2px solid var(--primary-color);
+      padding: 8px 5px 7px;
+    }
+    .pick.chosen::after {
+      content: '';
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary-color);
+    }
+    .pick img { width: 54px; height: 54px; object-fit: contain; }
+    .pick ha-icon { --mdc-icon-size: 34px; height: 54px; display: flex; align-items: center; color: var(--secondary-text-color); }
+    .pick svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+    .pick > span:last-child { text-align: center; }
+    .pick .ws { align-self: stretch; display: flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 6px 8px; }
+    .pick .ws svg { width: 14px; height: 14px; border-radius: 0; flex: none; }
+    .pick .soft-bar { border-radius: 10px; background: rgba(255, 152, 0, 0.16); color: #ffb74d; }
+    .pick .soft-pill { align-self: flex-start; border-radius: 999px; padding: 3px 9px; background: rgba(255, 193, 7, 0.14); color: #ffd54f; }
+    .pick .classic-bar { border-left: 4px solid; color: var(--primary-text-color); }
+    .pick .classic-bar.orange { border-color: #ff9800; background: rgba(255, 152, 0, 0.24); }
+    .pick .classic-bar.yellow { border-color: #ffc107; background: rgba(255, 193, 7, 0.16); }
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin: 6px 0 10px;
+      border: 1px solid var(--divider-color);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .seg {
+      min-height: 44px;
+      border: 0;
+      background: none;
+      color: var(--primary-text-color);
+      font: 500 14px var(--paper-font-body1_-_font-family, inherit);
+      cursor: pointer;
+    }
+    .seg + .seg { border-left: 1px solid var(--divider-color); }
+    /* a value offered to be taken with one press: the height of Home Assistant beside an empty station altitude */
+    .offer {
+      margin-top: 6px;
+      min-height: 36px;
+      padding: 6px 14px;
+      border: 1px solid var(--primary-color);
+      border-radius: 18px;
+      background: none;
+      color: var(--primary-color);
+      font: 500 13px var(--paper-font-body1_-_font-family, inherit);
+      cursor: pointer;
+    }
+    .seg.chosen { background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.22); color: var(--primary-color); }
+    .page-title {
+      font-size: 18px;
+      font-weight: 500;
+      margin-left: 4px;
+    }
+    /* under the two frames of the first screen: the same room above it and the same corners */
+    .interactions {
+      display: block;
+      margin-top: 24px;
+      border-radius: var(--ha-card-border-radius, 12px);
+    }
+    .toggle-row.disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
     ha-input,
     ha-entity-picker,
     ha-icon-picker,
@@ -2763,9 +3301,14 @@ get _forecast_type(): string {
       align-items: center;
       font-size: 18px;
     }
-    .back-title mwc-icon-button {
+    /* The arrow looks as it did (22 px, at the left edge, the title beside it) while the button keeps a 36 px target: the extra size is
+       taken back with negative margins. Both the Material variables and Home Assistant's own, since its button reads the latter now. */
+    .back-title .back-button {
+      --ha-icon-button-size: 36px;
       --mdc-icon-button-size: 36px;
       --mdc-icon-size: 22px;
+      --ha-icon-size: 22px;
+      margin: -7px;
     }
     .global-options-flex {
       display: flex;
@@ -2888,6 +3431,56 @@ get _forecast_type(): string {
       }
     .condition_icon:hover .condition_icon_big {
       visibility: visible
+    }
+    /* The first screen as the Settings of Home Assistant draw a list (2.7): each group in one frame like a card, a thin line between its
+       rows, a round icon in colour. The type keeps the sizes of beta.16 (a title of 14 px over a hint of 12 px), with a little more air
+       around it than the 48 px of then, for the frame and the lines. Our own rules with the theme's variables, no element of HA's. */
+    .topics-heading {
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: normal;
+      text-transform: none;
+      margin: 24px 0 8px;
+      /* level with the start of the rows in the frame under it */
+      padding-inline-start: 16px;
+    }
+    .settings-group {
+      background: var(--ha-card-background, var(--card-background-color, #fff));
+      border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+      border-radius: var(--ha-card-border-radius, 12px);
+      overflow: hidden;
+    }
+    .settings-group > .section-row,
+    .settings-group > .topic-row {
+      box-sizing: border-box;
+      min-height: 56px;
+      /* logical sides: in Hebrew the row starts on the right */
+      padding-block: 4px;
+      padding-inline: 16px 8px;
+    }
+    .settings-group > * + * {
+      border-top: 1px solid var(--divider-color, #e0e0e0);
+    }
+    .settings-group .section-title {
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 20px;
+      margin-inline-start: 0;
+    }
+    .settings-group .row-summary {
+      font-size: 12px;
+      line-height: 16px;
+    }
+    .settings-group > .topic-row {
+      gap: 16px;
+      border-bottom: 0;
+    }
+    .settings-group > .topic-row:hover {
+      background: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+    }
+    .settings-group > .topic-row:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
     }
   `;
 }

@@ -51,7 +51,7 @@ async function mount(s: Scene = {}): Promise<Card> {
 function iconSrc(el: HTMLElement): string {
   const img = el.shadowRoot?.querySelector('.icon, img, .conditions');
   return (
-    img?.getAttribute('src') ??
+    img?.getAttribute('data-icon') ??
     (img as HTMLElement | null)?.style?.backgroundImage ??
     el.shadowRoot?.innerHTML.match(/[\w-]+\.svg/)?.[0] ??
     ''
@@ -182,7 +182,7 @@ describe('the icon packs and the names the card can produce', () => {
   // card of anyone using Meteocons (22 October, 09:49).
   const CONDITIONS = ['sunny', 'clear-night', 'partlycloudy', 'cloudy', 'rainy', 'pouring', 'snowy', 'snowy-rainy', 'fog', 'hail', 'lightning', 'lightning-rainy', 'windy', 'windy-variant', 'exceptional'];
   const BANDS = ['clear', 'cloudy-1', 'cloudy-2', 'cloudy-3'].flatMap((b) => [`${b}-day`, `${b}-night`]);
-  const PACKS = ['default', 'meteocons-fill', 'meteocons-line', 'ha-official', 'wcc-2'];
+  const PACKS = ['default', 'photoreal', 'meteocons-fill', 'meteocons-line', 'ha-official'];
 
   it('every pack has a real icon for every name the card can produce', async () => {
     const lost: string[] = [];

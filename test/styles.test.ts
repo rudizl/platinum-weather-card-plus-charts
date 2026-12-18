@@ -9,6 +9,11 @@ import { join } from 'path';
 const SRC = join(__dirname, '..', 'src');
 const editor = readFileSync(join(SRC, 'editor.ts'), 'utf8');
 const card = readFileSync(join(SRC, 'platinum-weather-card.ts'), 'utf8');
+// The values of the slot menu of the editor, as _SLOT_MENU lists them (the labels are in the translations since #70).
+const slotMenu = (): string[] => {
+  const start = editor.indexOf('_SLOT_MENU = [');
+  return start < 0 ? [] : Array.from(editor.slice(start, editor.indexOf('];', start)).matchAll(/'(\w+)'/g)).map((m) => m[1]);
+};
 
 // Everything inside css`...` blocks
 function stylesheet(source: string): string {
@@ -44,6 +49,8 @@ const KNOWN_PREFIXES = [
   'error', 'warning', 'success', 'disabled', 'divider', 'app', 'text', 'state',
   'accent', 'dark', 'light', 'input', 'sidebar', 'table', 'code', 'energy',
   'history', 'markdown', 'rgb', 'shadow', 'pwcc', 'parentWidth',
+  // the colour of a warning's severity, set on the bar and read by its stripe, icon and fade
+  'sev',
 ];
 
 function knownPrefixViolations(css: string): string[] {
@@ -144,7 +151,7 @@ describe('a row with one column says so', () => {
     // Matching by structure proved unreliable, so this names the selects that
     // have no permanent partner. A new one added beside a conditional should be
     // added here too.
-    for (const configValue of ['icon_pack', 'forecast_text_alignment']) {
+    for (const configValue of ['forecast_text_alignment']) {
       const at = editor.indexOf(`.configValue=\${'${configValue}'}`);
       expect(at, `${configValue} not found`).toBeGreaterThan(-1);
       const rowStart = editor.lastIndexOf('<div class="side-by-side">', at);
@@ -152,6 +159,13 @@ describe('a row with one column says so', () => {
       expect(row, `${configValue} is in half a row, so its options are truncated`)
         .toContain('class="full-width"');
     }
+  });
+  it('the icon packs are pictures across the whole width, not a select in half a row', () => {
+    // since 2.7: a grid of their own, outside any row of two columns
+    const at = editor.indexOf('<div class="picker picker-packs"');
+    expect(at, 'the pictures of the packs').toBeGreaterThan(-1);
+    const fn = editor.slice(editor.lastIndexOf('private _apIconPack()', at), at);
+    expect(fn, 'nothing wraps the pictures in a row of two').not.toContain('side-by-side');
   });
 });
 
@@ -202,19 +216,26 @@ describe('selects can show their stored value', () => {
 });
 
 describe('every section row is the same width', () => {
-  it('gives each row four button slots', () => {
-    // Rows differ in which buttons they need — Extended has no submenu, Charts
-    // has no per-section editor — so without spacers their icons land in
-    // different columns and the list looks ragged.
-    const rows = ['overview', 'warnings', 'extended', 'slots', 'daily_forecast', 'charts', 'global_options'];
+  it('gives each row three button slots', () => {
+    // Without spacers the icons of rows that need fewer buttons land in different columns and the list looks ragged. Since 2.7 every
+    // section has one page, so a row has three slots, the two arrows and the pencil, and a row that does not move has two spacers for the arrows.
+    // Every row is drawn by one function, so they cannot drift apart.
+    const rows = ['overview', 'warnings', 'extended', 'slots', 'daily_forecast', 'charts', 'hourly_forecast'];
     for (const row of rows) {
-      const m = new RegExp(`case '${row}':([\\s\\S]*?)(?=\\n      case '|\\n    \\})`).exec(editor);
+      const m = new RegExp(`case '${row}':([\\s\\S]*?);\\n`).exec(editor);
       expect(m, `row ${row} not found`).not.toBeNull();
-      const body = m![1];
-      const buttons = (body.match(/<ha-icon-button/g) ?? []).length;
-      const spacers = (body.match(/<div class="no-icon"><\/div>/g) ?? []).length;
-      expect(buttons + spacers, `${row}: ${buttons} buttons + ${spacers} spacers`).toBe(4);
+      expect(m![1], `${row} is drawn by _sectionRow`).toContain('this._sectionRow(');
     }
+    const draw = /private _sectionRow\([\s\S]*?\n  \}\n/.exec(editor)![0];
+    // the two branches of the arrows: from the test of movable to the end of the one that does not move
+    const arrows = draw.slice(draw.indexOf('${movable ? html`'));
+    const [moves, still] = [arrows.slice(0, arrows.indexOf('` : html`')), arrows.slice(arrows.indexOf('` : html`') + 9)];
+    const count = (s: string) => (s.match(/<ha-icon-button/g) ?? []).length + (s.match(/<div class="no-icon"><\/div>/g) ?? []).length;
+    // the pencil is after both branches, so it counts once for each
+    const pencil = (arrows.slice(arrows.indexOf('`}')).match(/<ha-icon-button/g) ?? []).length;
+    expect(pencil, 'the pencil').toBe(1);
+    expect(count(moves), 'a row that moves: two arrows').toBe(2);
+    expect(count(still.slice(0, still.indexOf('`}'))), 'a row that does not: two spacers').toBe(2);
   });
 });
 
@@ -329,10 +350,7 @@ describe('the README lists every slot the editor offers', () => {
   const readme = readFileSync(join(__dirname, '..', 'README.md'), 'utf8');
 
   it('documents each entry in the slot dropdown', () => {
-    const start = editor.indexOf("['humidity',");
-    expect(start, 'slot list not found').toBeGreaterThan(-1);
-    const list = editor.slice(start, editor.indexOf(']', editor.indexOf("'remove'", start)));
-    const slots = Array.from(list.matchAll(/\['(\w+)',/g)).map((m) => m[1]);
+    const slots = slotMenu();
     expect(slots.length).toBeGreaterThan(20);
 
     // custom2..4 are covered by a range in the table rather than a row each
@@ -345,9 +363,7 @@ describe('the README lists every slot the editor offers', () => {
     // rain_rate appeared twice, so the dropdown listed it twice — and the
     // duplicate case in the entity switch was dead code the runtime never
     // reached.
-    const start = editor.indexOf("['humidity',");
-    const list = editor.slice(start, editor.indexOf(']', editor.indexOf("'remove'", start)));
-    const slots = Array.from(list.matchAll(/\['(\w+)',/g)).map((m) => m[1]);
+    const slots = slotMenu();
     const seen = new Set<string>();
     const duplicated = slots.filter((s) => (seen.has(s) ? true : (seen.add(s), false)));
     expect(duplicated, 'the same slot is offered more than once').toEqual([]);

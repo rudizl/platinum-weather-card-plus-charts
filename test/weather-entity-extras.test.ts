@@ -48,8 +48,9 @@ describe('entity_sun left out', () => {
   });
 });
 
-// The cloud cover entity is read from a weather entity's attribute cloud_coverage (the cloud cover slot), and the picker offered only sensors: met.no's
-// weather entity, which gives the number, could not be chosen for it. The picker is drawn in two places, and both have to offer it.
+// The cloud cover entity is read from a weather entity's attribute cloud_coverage (the cloud cover slot, and Sager's sky at night), and the picker
+// offered only sensors: met.no's weather entity could not be chosen for it, though it is the one that gives the number. The picker is drawn in two
+// places, and both have to offer it.
 describe('the cloud cover pickers', () => {
   const all = [...editor.matchAll(/configValue=\$\{'entity_cloud_cover'\}[^>]*includeDomains=\$\{\[([^\]]*)\]\}/g)].map((m) => m[1]);
   it('are two, in the card\u2019s sources and in the global options', () => {

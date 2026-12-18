@@ -153,6 +153,9 @@ export interface WeatherCardConfig extends LovelaceCardConfig {
   option_hourly_wind?: boolean;
   option_hourly_shade_night?: boolean;
   option_hourly_group?: boolean;
+  option_effects?: 'off' | 'subtle' | 'full';
+  option_effects_area?: 'overview' | 'card';
+  option_warning_style?: 'soft' | 'classic';
   entity_lightning_distance?: string;
   entity_lightning_azimuth?: string;
   option_lightning_max_distance?: number;
@@ -166,6 +169,7 @@ export interface WeatherCardConfig extends LovelaceCardConfig {
   option_show_temperature_chart?: boolean;
   option_show_precipitation_chart?: boolean;
   option_precip_chart_min?: number;
+  option_chart_height?: number;
   icon_pack?: string;
   icon_pack_path?: string;
   option_show_gust_in_wind?: boolean;
@@ -182,6 +186,10 @@ export interface WeatherCardConfig extends LovelaceCardConfig {
   option_cloud_overrides_icon?: boolean;
   entity_rain_rate?: string;
   entity_uv_index?: string;
+  entity_pm25?: string;
+  entity_pm10?: string;
+  option_air_warning?: boolean;
+  option_air_decimals?: boolean;
   entity_dew_point?: string;
   option_show_comfort?: boolean;
   option_forecast_algorithm?: 'zambretti' | 'sager';

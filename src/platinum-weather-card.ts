@@ -8,6 +8,7 @@ import { stringComputeStateDisplay } from './compute_state_display';
 //tjl add ifDefined in support of tap action
 import { ifDefined } from "lit/directives/if-defined";
 import { unsafeHTML } from "lit/directives/unsafe-html";
+import { effectPlan, effectsTemplate, effectsBackground, applyEffectRates, EFFECTS_CSS, EffectPlan, EffectsArea } from './effects';
 
 //tjl add HassFormatentity state formatting
 //  This is the new method for formatting state data to the user and includes localization from user's profile.
@@ -19,17 +20,20 @@ import type { timeFormat, WeatherCardConfig, HassFormatEntityState } from './typ
 //  From  https://github.com/bramkragten/weather-card/blob/master/dist/weather-card.js
 import { ForecastEvent, subscribeForecast, getForecast, ForecastAttribute } from './weather';
 
-import { CARD_VERSION } from './const';
+import { CARD_VERSION, SLOT_DEFAULTS } from './const';
 import { sectionNames } from './types';
 import { tCard, tMoonPhase, tSager, tUnit, tWarning, tWindDirections, tZambretti } from './translations';
 import { zambrettiLetter, pressureToHpa, seaLevelPressure, windSpeedToKmh, tidalTrendHpaPerHour, cloudCoverFraction, cloudCoverOktas, sunElevation } from './zambretti';
 import { hazardsNamedIn, typeCovers, WARNING_ICONS } from './warning_hazards';
 import { sagerForecast } from './sager';
+import { iconData, failedPacks } from './icon-packs';
 import { kmPer } from './distance';
+import { AIR_BANDS, AIR_COLOURS, POOR, airBand, microgramsPer, Pollutant } from './air';
+
 
 // What the overview and the slots read their figures from: today's condition, the
-// measurements, and today's high and low. A card that has a weather_entity and
-// none of these takes them all from that entity, which the card can already read
+// measurements, and today's high and low. A card that has a weather_entity takes
+// each of these it leaves empty from that entity, which the card can already read
 // for every one of them; see setConfig().
 const MEASUREMENT_KEYS = [
   'entity_forecast_icon', 'entity_temperature', 'entity_apparent_temp', 'entity_humidity',
@@ -38,8 +42,8 @@ const MEASUREMENT_KEYS = [
   'entity_forecast_min', 'entity_forecast_max', 'entity_pop', 'entity_pos',
 ] as const;
 
-// The provider's sky for the night, when the pyranometer cannot help: a fallback, not a measurement of the station. It is filled in with the
-// measurements, but naming it is no choice about them.
+// The provider's sky for the night, when the pyranometer cannot help: a fallback, not a measurement of the station. It is filled in only when
+// none of the measurements is another entity's, and naming it is no choice about them.
 const FALLBACK_KEYS = ['entity_cloud_cover'] as const;
 
 // From the mildest weather to the worst, for choosing the one that stands for a
@@ -68,14 +72,22 @@ console.info(
 // A new card made of nothing but a weather entity: the overview, the slots, the days
 // and the charts, which is everything that can be drawn from it alone. Shared by the
 // card picker's two ways in, the stub (By card) and the suggestion (By entity).
-function weatherEntityCard(hass: HomeAssistant | undefined, entity: string): Record<string, unknown> {
+// Since 2.7 a new card also starts with what 2.7 is for (Руди, 9 November): the warnings
+// on top (they take no room until there is one), the photoreal pictures, the light
+// weather effects over the overview, and the hours beside the days when the provider has
+// them. Only a new card: a configuration that exists is not touched.
+function weatherEntityCard(hass: HomeAssistant | undefined, entity: string, withHours = true): Record<string, unknown> {
+  const hours = withHours && ((forecastFeatures(hass, entity) ?? 0) & 2) === 2;
   return {
     weather_entity: entity,
     ...(hass?.states?.['sun.sun'] ? { entity_sun: 'sun.sun' } : {}),
-    section_order: ['overview', 'slots', 'daily_forecast', 'charts'],
+    section_order: ['warnings', 'overview', 'slots', 'daily_forecast', 'charts'],
     show_section_charts: true,
     option_show_temperature_chart: true,
     option_show_precipitation_chart: true,
+    icon_pack: 'photoreal',
+    option_effects: 'subtle',
+    ...(hours ? { entity_hourly: entity, show_section_hourly_forecast: true } : {}),
   };
 }
 
@@ -103,7 +115,8 @@ function forecastFeatures(hass: HomeAssistant | undefined, entity: string): numb
     const features = forecastFeatures(hass, entityId);
     // no daily forecast, no strip and no charts: a card of that would be mostly empty
     if (features !== undefined && (features & 1) === 0) return null;
-    const card = { type: 'custom:platinum-weather-card-plus-charts', ...weatherEntityCard(hass, entityId) };
+    // the first of the two is the days alone, as its label says; the second has the hours too
+    const card = { type: 'custom:platinum-weather-card-plus-charts', ...weatherEntityCard(hass, entityId, false) };
     if (features !== undefined && (features & 2) === 2) {
       return [
         { label: 'Daily forecast and charts', config: card },
@@ -206,6 +219,11 @@ export class PlatinumWeatherCard extends LitElement {
   private _impliedKeys = new Set<string>();
   // The last real gauge reading, for the icon: see _gaugeRateForIcon().
   private static _gaugeSeen = new Map<string, { t: number; rate: number }>();
+  // the local forecast in two parts: the forecast itself, drawn large, and what follows it (the sky, the wind, the temperature, the pressure),
+  // drawn small under it. On a day when Sager foresaw a change of both wind and temperature, four sentences in large type took half the card.
+  private _forecastSplit: { main: string; details: string } | null = null;
+  // the readings of a particulate sensor in the last hour, in µg/m³, one in 30 s however many cards ask: the warning goes by their mean
+  private static _airSamples = new Map<string, { t: number; v: number }[]>();
   // The last time the gauge read above zero, and what it read; see _gaugeRateForIcon().
   private static _gaugeRain = new Map<string, { t: number; rate: number }>();
   // The last real condition of the weather entity behind the icon; see forecastIcon.
@@ -323,12 +341,11 @@ export class PlatinumWeatherCard extends LitElement {
     // own copy of the configuration, never written back. Any one of them set, to
     // a sensor or to a weather entity, is a choice and nothing is filled in.
     //
-    // The measurements follow the same rule, for the same reason: pointed at the
-    // weather entity, each is that entity's temperature, humidity and so on, and
-    // that is all a card with no sensors to read can mean. Here too any one of them
-    // set by the user is a choice (a station beside a forecast), and nothing is
-    // filled in around it. One pointed at the weather entity itself is no choice of
-    // anything else: the rest of the measurements are still that entity.
+    // The measurements are filled in one by one: each that the user left empty is
+    // the weather entity's temperature, humidity and so on. They used to follow the
+    // rule of the strip, so that one sensor set (a barometer, say) left all the
+    // others empty, and the card lost its temperature and its icon, which was a
+    // large warning triangle. A station that names all its sensors is unchanged.
     this._impliedKeys = new Set<string>();
     const cfg = this._config as unknown as Record<string, unknown>;
     const fill = (k: string) => {
@@ -338,9 +355,10 @@ export class PlatinumWeatherCard extends LitElement {
     };
     if (cfg.weather_entity) {
       if (!FORECAST_DAY_KEYS.some((k) => cfg[k])) FORECAST_DAY_KEYS.forEach(fill);
-      // the fallback goes with the measurements, as it did when it was one of them: where they are a station's, the provider's sky is the
-      // hourly entity's first (see providerCloudFraction), and that order is kept
-      if (!MEASUREMENT_KEYS.some((k) => cfg[k] && cfg[k] !== cfg.weather_entity)) [...MEASUREMENT_KEYS, ...FALLBACK_KEYS].forEach(fill);
+      // where any measurement is a station's, the provider's sky is the hourly entity's first (see providerCloudFraction), and that order
+      // is kept: the fallback is filled in only when no measurement is another entity's
+      MEASUREMENT_KEYS.forEach(fill);
+      if (!MEASUREMENT_KEYS.some((k) => cfg[k] && cfg[k] !== cfg.weather_entity)) FALLBACK_KEYS.forEach(fill);
     }
 
     // sun.sun is the only sun entity Home Assistant has, so a card that names none
@@ -543,6 +561,7 @@ export class PlatinumWeatherCard extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this._fxBgRead = false; // another view, perhaps another theme
     if (this.hasUpdated && this._config && this.hass) {
       this._subscribeForecastEvents();
       this._subscribeHourly();
@@ -635,6 +654,10 @@ export class PlatinumWeatherCard extends LitElement {
     if (!this.hass || !this._config) {
       return;
     }
+    // the weather behind the card: its speeds are set on the animations already running
+    // every layer of the card, not only the first: a layout with more than one would leave the others at the default pace
+    if (this._fxPlan) { const plan = this._fxPlan; this.shadowRoot?.querySelectorAll('.fx').forEach((fx) => applyEffectRates(fx, plan)); }
+    if (this._fxPlan) this._readFxBackground();
     if (changedProps.has("_config") || !this._subscribed) {
       this._subscribeForecastEvents();
     }
@@ -880,7 +903,7 @@ export class PlatinumWeatherCard extends LitElement {
     const url = { href: this._getIconUrl(weatherIcon) };
     const hoverText = weatherIcon !== 'unknown' ? '' : `Unknown condition\n${this.forecastIcon}`;
     const unknownDiv = weatherIcon !== 'unknown' ? html`` : html`<div class="unknown-forecast">${this.forecastIcon}</div>`;
-    const biggerIcon = html`<div class="${this._bigIconClass}"><img src="${url.href}" width="100%" height="100%" title="${hoverText}"></div>`;
+    const biggerIcon = html`<div class="${this._bigIconClass}"><img src="${this._iconSrc(url.href)}" data-icon="${url.href}" width="100%" height="100%" title="${hoverText}"></div>`;
 
     const currentTemp = html`
       <div class="current-temp${this._overviewTapEntity('temperature') ? ' overview-tappable' : ''}"
@@ -903,15 +926,17 @@ export class PlatinumWeatherCard extends LitElement {
     const separator = this._config.option_show_overview_separator === true ? html`<hr class=line>` : ``;
 
   //tjl use the new formatEntityState method for formatting an entity's presentation state (sunny to Sunny).
+    this._forecastSplit = null;
     const localForecast = this.sagerForecastText ?? this.localForecastText;
+    const split = localForecast !== null ? this._forecastSplit as { main: string; details: string } | null : null;
     const forecastText = localForecast !== null ?
-      html`<div class="forecast-text">${localForecast}</div>` :
+      html`<div class="forecast-text">${split ? split.main : localForecast}${split?.details ? html`<div class="forecast-details">${split.details}</div>` : ''}</div>` :
       (this._config.entity_summary) && (this.hass.states[this._config.entity_summary]) ?
       html`<div class="forecast-text">${this.hassExtended.formatEntityState(this.hass.states[this._config.entity_summary])}</div>` ?? html`<div class="forecast-text">---</div>` : html``;
     //html`<div class="forecast-text">${entityComputeStateDisplay(this.hass.localize, this.hass.states[this._config.entity_summary], getLocale(this.hass))}</div>` ?? html`<div class="forecast-text">---</div>` : html``;
 
     return html`
-      <div class="overview-section section">
+      <div class="overview-section section${this._fxHost('overview')}">${this._fxLayer('overview')}
         ${this._config.text_card_title ? html`<div class="card-header">${this._config.text_card_title}</div>` : html``}
         ${this._config.text_card_title_2 ? html`<div class="card-header">${this._config.text_card_title_2}</div>` : html``}
         ${this._config.entity_update_time ? html`<div class="updated">${this._config.text_update_time_prefix ? this._config.text_update_time_prefix + ' ' : ''}${this._renderUpdateTime()}</div>` : html``}
@@ -951,12 +976,13 @@ export class PlatinumWeatherCard extends LitElement {
     const separator = this._config.option_show_overview_separator === true ? html`<hr class=line>` : ``;
 
     return html`
+      <!-- one layer of effects, behind the temperatures: on the title too, it was a second layer, and the host's position:relative undid stacked -->
       <div class="overview-section section${stack}">
         ${this._config.text_card_title ? html`<div class="card-header">${this._config.text_card_title}</div>` : html``}
         ${this._config.text_card_title_2 ? html`<div class="card-header">${this._config.text_card_title_2}</div>` : html``}
         ${this._config.entity_update_time ? html`<div class="updated">${this._config.text_update_time_prefix ? this._config.text_update_time_prefix + ' ' : ''}${this._renderUpdateTime()}</div>` : html``}
       </div>
-      <div class="overview-section section">
+      <div class="overview-section section${this._fxHost('overview')}">${this._fxLayer('overview')}
         <div class="overview-top">
           <div class="top-left-obs"></div>
           <div class="currentTemps">${currentTemp}${apparentTemp}</div>
@@ -987,22 +1013,24 @@ export class PlatinumWeatherCard extends LitElement {
     const url = { href: this._getIconUrl(weatherIcon) };
     const hoverText = weatherIcon !== 'unknown' ? '' : `Unknown condition\n${this.forecastIcon}`;
     const unknownDiv = weatherIcon !== 'unknown' ? html`` : html`<div class="unknown-forecast">${this.forecastIcon}</div>`;
-    const biggerIcon = html`<div class="${this._bigIconClass}"><img src="${url.href}" width="100%" height="100%" title="${hoverText}"></div>`;
+    const biggerIcon = html`<div class="${this._bigIconClass}"><img src="${this._iconSrc(url.href)}" data-icon="${url.href}" width="100%" height="100%" title="${hoverText}"></div>`;
 
     const separator = this._config.option_show_overview_separator === true ? html`<hr class=line>` : ``;
 
 
   //tjl use the new formatEntityState method for formatting an entity's presentation state (sunny to Sunny).
+    this._forecastSplit = null;
     const localForecast = this.sagerForecastText ?? this.localForecastText;
+    const split = localForecast !== null ? this._forecastSplit as { main: string; details: string } | null : null;
     const forecastText = localForecast !== null ?
-      html`<div class="forecast-text-right">${localForecast}</div>` :
+      html`<div class="forecast-text-right">${split ? split.main : localForecast}${split?.details ? html`<div class="forecast-details">${split.details}</div>` : ''}</div>` :
       (this._config.entity_summary) && (this.hass.states[this._config.entity_summary]) ?
       html`<div class="forecast-text-right">${this.hassExtended.formatEntityState(this.hass.states[this._config.entity_summary])}</div>` ?? html`<div class="forecast-text-right">---</div>` : html``;
 
   //  html`<div class="forecast-text-right">${entityComputeStateDisplay(this.hass.localize, this.hass.states[this._config.entity_summary], getLocale(this.hass))}</div>` ?? html`<div class="forecast-text-right">---</div>` : html``;
 
     return html`
-      <div class="overview-section section">
+      <div class="overview-section section${this._fxHost('overview')}">${this._fxLayer('overview')}
         ${this._config.text_card_title ? html`<div class="card-header">${this._config.text_card_title}</div>` : html``}
         ${this._config.text_card_title_2 ? html`<div class="card-header">${this._config.text_card_title_2}</div>` : html``}
         ${this._config.entity_update_time ? html`<div class="updated">${this._config.text_update_time_prefix ? this._config.text_update_time_prefix + ' ' : ''}${this._renderUpdateTime()}</div>` : html``}
@@ -1071,46 +1099,75 @@ export class PlatinumWeatherCard extends LitElement {
   // MeteoAlarm row is, so it belongs in the same section rather than in a slot
   // that would sit empty almost always. The severity comes from the distance,
   // which is the only thing a strike detector can tell you about urgency.
-  private _renderLightningWarning(): TemplateResult {
-    const distEntity = this._config.entity_lightning_distance;
-    if (!distEntity) return html``;
-    const distState = this.hass.states[distEntity];
-    if (!distState || distState.state === 'unknown' || distState.state === 'unavailable') return html``;
+  // How far away the storm is, or null: no sensor, no reading, or beyond the range. The bar and the weather behind the card both ask
+  // here, so they speak of the same storm. The distance is in the unit of its entity (#38), and in kilometres for what is reckoned in
+  // them: the colours of the bar and the flashes of the effects. The range stays in the unit of the entity, as it has always been
+  // compared, so a value someone set keeps meaning what it meant; left unset, it is 50 km in that unit (option_lightning_max_distance).
+  private _lightningDistance(): { distance: number; km: number; unit: string } | null {
+    const distEntity = this._config?.entity_lightning_distance;
+    if (!distEntity) return null;
+    const distState = this.hass?.states?.[distEntity];
+    if (!distState || distState.state === 'unknown' || distState.state === 'unavailable') return null;
     const distance = Number(distState.state);
-    if (!isFinite(distance)) return html``;
-
-    // The distance is in the unit of its entity (#38): a detector in miles was compared with limits written for kilometres. The
-    // colours work in kilometres whatever the unit. The range stays in the unit of the entity, as it has always been compared, so a
-    // value someone set keeps meaning what it meant; left unset, it is 50 km in that unit.
+    if (!isFinite(distance)) return null;
     const unit = distState.attributes?.unit_of_measurement ?? 'km';
     const perUnit = kmPer(unit);
-    const km = distance * perUnit;
     const threshold = Number(this._config.option_lightning_max_distance);
     const limit = isFinite(threshold) && threshold > 0 ? threshold : 50 / perUnit;
-    if (distance > limit) return html``;
+    return distance > limit ? null : { distance, km: distance * perUnit, unit };
+  }
+
+  // soft (the default) or classic: a word it does not know is the default
+  private get _warningStyle(): 'soft' | 'classic' {
+    return this._config?.option_warning_style === 'classic' ? 'classic' : 'soft';
+  }
+
+  private _renderLightningWarning(): TemplateResult {
+    const storm = this._lightningDistance();
+    if (storm === null) return html``;
+    const { distance, km, unit } = storm;
 
     // Red within fifteen kilometres — near enough that the next strike could be
     // overhead; amber to thirty; yellow beyond.
-    const levelNum = km <= 15 ? '4' : km <= 30 ? '3' : '2';
-    const colour = ({ '2': '#ffc107', '3': '#ff9800', '4': '#f44336' })[levelNum]!;
-    const tintRgb = ({ '2': '255, 193, 7', '3': '255, 152, 0', '4': '244, 67, 54' })[levelNum]!;
-    const tintAlpha = ({ '2': '0.16', '3': '0.24', '4': '0.34' })[levelNum]!;
+    const levelNum: '2' | '3' | '4' = km <= 15 ? '4' : km <= 30 ? '3' : '2';
+    const colour = ({ '2': '#ffc107', '3': '#ff9800', '4': '#f44336' })[levelNum];
+    const tintRgb = ({ '2': '255, 193, 7', '3': '255, 152, 0', '4': '244, 67, 54' })[levelNum];
+    const tintAlpha = ({ '2': '0.16', '3': '0.24', '4': '0.34' })[levelNum];
     const levelClass = levelNum === '4' ? 'warning-row level-red'
       : levelNum === '3' ? 'warning-row level-orange' : 'warning-row';
 
-    let headline = `${tWarning(this.locale, 'type_3')} ${Math.round(distance)} ${unit}`;
-
+    let direction = '';
     const bearingEntity = this._config.entity_lightning_azimuth;
     const bearingState = bearingEntity ? this.hass.states[bearingEntity] : undefined;
     const bearing = bearingState ? Number(bearingState.state) : NaN;
     if (isFinite(bearing)) {
       const points = tWindDirections(this.locale);
-      headline += ` ${points[Math.round(((bearing % 360) + 360) % 360 / 22.5) % 16]}`;
+      direction = ` ${points[Math.round(((bearing % 360) + 360) % 360 / 22.5) % 16]}`;
     }
+    const headline = `${tWarning(this.locale, 'type_3')} ${Math.round(distance)} ${unit}${direction}`;
 
+    if (this._warningStyle === 'classic') {
+      return html`
+        <div class="${levelClass}" style="border-left-color: ${colour}; background: rgba(${tintRgb}, ${tintAlpha});">
+          <ha-icon class="warning-icon" style="color: ${colour};" icon="mdi:flash"></ha-icon>
+          <div class="warning-text">${headline}</div>
+        </div>
+      `;
+    }
+    // Soft: quiet while the storm is far, louder as it comes. Beyond thirty kilometres there is nothing
+    // to do about it, and it takes a small pill and not a line of the card; from thirty in it is a
+    // bar, from fifteen in a bolder one. The colour is in the stylesheet, from --sev.
+    if (levelNum === '2') {
+      return html`
+        <div class="warning-pill" style="--sev: ${colour};" role="status" aria-label="${headline}" title="${headline}">
+          <ha-icon class="warning-icon" icon="mdi:flash"></ha-icon>
+          <span>${Math.round(distance)} ${unit}${direction}</span>
+        </div>
+      `;
+    }
     return html`
-      <div class="${levelClass}" style="border-left-color: ${colour}; background: rgba(${tintRgb}, ${tintAlpha});">
-        <ha-icon class="warning-icon" style="color: ${colour};" icon="mdi:flash"></ha-icon>
+      <div class="${levelClass} soft" style="--sev: ${colour};">
+        <ha-icon class="warning-icon" icon="mdi:flash"></ha-icon>
         <div class="warning-text">${headline}</div>
       </div>
     `;
@@ -1119,8 +1176,9 @@ export class PlatinumWeatherCard extends LitElement {
   private _renderWarningsSection(): TemplateResult {
     if (this._config?.show_section_warnings === false) return html``;
     const lightning = this._renderLightningWarning();
+    const air = this._renderAirWarning();
     const provider = this._renderProviderWarning();
-    return html`${lightning}${provider}`;
+    return html`${lightning}${air}${provider}`;
   }
 
   private _renderProviderWarning(): TemplateResult {
@@ -1152,7 +1210,15 @@ export class PlatinumWeatherCard extends LitElement {
     const extras = typeName
       ? hazardsNamedIn(`${a.event ?? ''} ${a.headline ?? ''}`).filter((t) => !typeCovers(Number(typeNum), t)).slice(0, 2)
       : [];
-    const hazards = [hazard, ...extras.map((t) => tWarning(this.locale, `type_${t}`))].join(' + ');
+    // How the language writes them after the level (warning.join, warning.lower_after_level): English "Orange warning: Rain + Wind",
+    // Bulgarian "Оранжев код: значителни валежи и силен вятър". Only our own names take a small letter: a provider's text is left as it came.
+    const join = tWarning(this.locale, 'join') || ' + ';
+    const lower = !!level && tWarning(this.locale, 'lower_after_level') === 'yes';
+    const names = [{ text: hazard, ours: !!typeName }, ...extras.map((t) => ({ text: tWarning(this.locale, `type_${t}`), ours: true }))]
+      .map((n) => (lower && n.ours ? n.text.charAt(0).toLocaleLowerCase(this.locale) + n.text.slice(1) : n.text));
+    const hazards = join.trim() === '+' || names.length < 2
+      ? names.join(join)
+      : `${names.slice(0, -1).join(', ')}${join}${names[names.length - 1]}`;
     const headline = level ? `${level}: ${hazards}` : hazards;
     // with two hazards the text does not fit beside the time of the end on a phone: the row says so, and its text takes a second line instead of being cut
     const multi = extras.length > 0 ? ' multi' : '';
@@ -1167,6 +1233,16 @@ export class PlatinumWeatherCard extends LitElement {
       }
     }
 
+    if (this._warningStyle === 'soft') {
+      return html`
+        <div class="${levelClass}${multi} soft" style="--sev: ${colour};" title="${String(a.description ?? a.instruction ?? '')}">
+          <ha-icon class="warning-icon" icon="${icon}"></ha-icon>
+          ${extras.map((t) => html`<ha-icon class="warning-icon" icon="${WARNING_ICONS[String(t)] ?? 'mdi:alert'}"></ha-icon>`)}
+          <div class="warning-text">${headline}</div>
+          ${expiry ? html`<div class="warning-expiry">${expiry}</div>` : html``}
+        </div>
+      `;
+    }
     return html`
       <div class="${levelClass}${multi}" style="border-left-color: ${colour}; background: rgba(${tintRgb}, ${tintAlpha});"
            title="${String(a.description ?? a.instruction ?? '')}">
@@ -1320,7 +1396,7 @@ export class PlatinumWeatherCard extends LitElement {
         }
 
         const url = { href: this._getIconUrl(iconEntity && condition ? this._weatherIcon(condition) : 'unknown', true) };
-        htmlIcon = html`<li class="f-slot-horiz-icon"><i class="icon" style="background: none, url(${url.href}) no-repeat; background-size: contain;"></i></li>`;
+        htmlIcon = html`<li class="f-slot-horiz-icon"><i class="icon" data-icon="${url.href}" style="background: none, url(&quot;${this._iconSrc(url.href)}&quot;) no-repeat; background-size: contain;"></i></li>`;
       } else {
         // using sensor domain entities
         var start = this._config.entity_forecast_icon_1 ? this._config.entity_forecast_icon_1.match(/(\d+)(?!.*\d)/g) : false;
@@ -1329,7 +1405,7 @@ export class PlatinumWeatherCard extends LitElement {
           break;
         }
         const url = { href: this._getIconUrl(iconEntity && this.hass.states[iconEntity] ? this._weatherIcon(this.hass.states[iconEntity].state) : 'unknown', true) };
-        htmlIcon = html`<i class="icon" style="background: none, url(${url.href}) no-repeat; background-size: contain;"></i>`;
+        htmlIcon = html`<i class="icon" data-icon="${url.href}" style="background: none, url(&quot;${this._iconSrc(url.href)}&quot;) no-repeat; background-size: contain;"></i>`;
       }
       if (this._config.entity_forecast_max_1?.match('^weather.')) {
 
@@ -1420,11 +1496,11 @@ export class PlatinumWeatherCard extends LitElement {
           posData = this._getForecastPropFromWeather(this.forecast1, forecastDate, 'precipitation');
         }
       //const posData = this._getForecastPropFromWeather(this.hass.states[posEntity].attributes.forecast, forecastDate, 'precipitation');
-        pos = posEntity ? html`<li class="f-slot-horiz-text"><span><div class="pos">${this.hass.states[posEntity] && posData !== undefined ? posData : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></span></li>` : html``;
+        pos = posEntity ? html`<li class="f-slot-horiz-text"><span><div class="pos">${this.hass.states[posEntity] && posData !== undefined ? this._localNumber(posData) : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></span></li>` : html``;
       } else {
         start = this._config.entity_pos_1 ? this._config.entity_pos_1.match(/(\d+)(?!.*\d)/g) : false;
         const posEntity = start && this._config.entity_pos_1 ? this._config.entity_pos_1.replace(/(\d+)(?!.*\d)/g, String(Number(start) + i)) : undefined;
-        pos = start ? html`<li class="f-slot-horiz-text"><span><div class="pos">${posEntity && this.hass.states[posEntity] ? this.hass.states[posEntity].state : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></span></li>` : html``;
+        pos = start ? html`<li class="f-slot-horiz-text"><span><div class="pos">${posEntity && this.hass.states[posEntity] ? this._localNumber(this.hass.states[posEntity].state) : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></span></li>` : html``;
       }
       if (this._config.entity_summary_1?.match('^weather.')) {
         const tooltipEntity = this._config.entity_summary_1;
@@ -1539,7 +1615,7 @@ export class PlatinumWeatherCard extends LitElement {
         }
 
         const url = { href: this._getIconUrl(iconEntity && condition ? this._weatherIcon(condition) : 'unknown', true) };
-        htmlIcon = html`<i class="icon" style="background: none, url(${url.href}) no-repeat; background-size: contain;"></i><br>`;
+        htmlIcon = html`<i class="icon" data-icon="${url.href}" style="background: none, url(&quot;${this._iconSrc(url.href)}&quot;) no-repeat; background-size: contain;"></i><br>`;
       } else {
         // using sensor domain entities
         var start = this._config.entity_forecast_icon_1 ? this._config.entity_forecast_icon_1.match(/(\d+)(?!.*\d)/g) : false;
@@ -1548,7 +1624,7 @@ export class PlatinumWeatherCard extends LitElement {
           break;
         }
         const url = { href: this._getIconUrl(this.hass.states[iconEntity] !== undefined ? this._weatherIcon(this.hass.states[iconEntity].state) : 'unknown', true) };
-        htmlIcon = html`<i class="icon" style="background: none, url(${url.href}) no-repeat; background-size: contain;"></i><br>`;
+        htmlIcon = html`<i class="icon" data-icon="${url.href}" style="background: none, url(&quot;${this._iconSrc(url.href)}&quot;) no-repeat; background-size: contain;"></i><br>`;
       }
 
       //tjl Feature add for entity_summary_1.  Add support for weather entity using the forecast attribute 'condition'. 
@@ -1638,13 +1714,13 @@ export class PlatinumWeatherCard extends LitElement {
         }
       //const posData = this._getForecastPropFromWeather(this.hass.states[posEntity].attributes.forecast, forecastDate, 'precipitation');
         pos = posEntity ? html`<div class="f-slot-vert"><div class="f-label">Possible rain </div>
-        <div class="pos">${this.hass.states[posEntity] && posData !== undefined ? posData : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></div>` : html``;
+        <div class="pos">${this.hass.states[posEntity] && posData !== undefined ? this._localNumber(posData) : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></div>` : html``;
       } else {
         start = this._config.entity_pos_1 ? this._config.entity_pos_1.match(/(\d+)(?!.*\d)/g) : false;
         const posEntity = start && this._config.entity_pos_1 ? this._config.entity_pos_1.replace(/(\d+)(?!.*\d)/g, String(Number(start) + i)) : undefined;
         pos = start ? html`
           <div class="f-slot-vert"><div class="f-label">Possible rain </div>
-          <div class="pos">${posEntity && this.hass.states[posEntity] ? this.hass.states[posEntity].state : "---"}</div>
+          <div class="pos">${posEntity && this.hass.states[posEntity] ? this._localNumber(this.hass.states[posEntity].state) : "---"}</div>
           <div class="unit">${this.getUOM('precipitation')}</div></div>` : html``;
       }
 
@@ -1857,7 +1933,7 @@ export class PlatinumWeatherCard extends LitElement {
       rows += `<div class="fcasttooltiptext" style="color:#fff;margin-top:2px;"><b style="color:#ef5350;">↑ ${Math.round(maxT)}°</b>&nbsp;&nbsp;<b style="color:#90caf9;">↓ ${usable(minT) ? Math.round(minT) + '°' : '---'}</b></div>`;
     }
     if (usable(precip) && precip > 0) {
-      rows += `<div class="fcasttooltiptext" style="color:#fff;">💧 ${precip.toFixed(1)} ${esc(this._localizeUnit(uomPrecip))}</div>`;
+      rows += `<div class="fcasttooltiptext" style="color:#fff;">💧 ${this._localNumber(precip, 1)} ${esc(this._localizeUnit(uomPrecip))}</div>`;
     }
     if (windSpeed !== undefined && windSpeed !== null) {
       const arrow = windBearDeg !== null && windBearDeg !== undefined && isFinite(Number(windBearDeg))
@@ -1952,7 +2028,7 @@ export class PlatinumWeatherCard extends LitElement {
       return html`
         <div class="hourly-col${night ? ' hourly-night' : ''}">
           <div class="hourly-time">${time}</div>
-          <i class="icon hourly-icon" style="background: none, url(${url}) no-repeat; background-size: contain;"></i>
+          <i class="icon hourly-icon" data-icon="${url}" style="background: none, url(&quot;${this._iconSrc(url)}&quot;) no-repeat; background-size: contain;"></i>
           <div class="hourly-temp">${temp}</div>
           ${pop}
           ${rain}
@@ -2064,9 +2140,18 @@ export class PlatinumWeatherCard extends LitElement {
     }
     if (data.length === 0) return html``;
 
-    const tempH   = showTemp   ? 75 : 52;
-    const totalH  = tempH + (showPrecip ? 16 : 0); // 16px label strip below if precip enabled
-    const BH = 13;
+    // #73: the height of the temperature area is option_chart_height, 75 px when it is not set, and every position below is taken from it:
+    // the margins of the lines, the bars, the labels and the strip under them. The labels grow with it, from 8 px at 75 to at most 13 px,
+    // so that a tall chart on a wall tablet can be read and a short one still holds its labels.
+    const _chartSet = Number(this._config.option_chart_height);
+    const chartH  = isFinite(_chartSet) && _chartSet > 0 ? Math.min(1000, Math.max(40, _chartSet)) : 75;
+    const k       = chartH / 75;
+    const tempH   = showTemp   ? chartH : 52 * k;
+    const fs      = Math.min(13, Math.max(8, Math.round(8 + 5 * (chartH - 75) / 175))); // 8 px at 75, 13 px from 250, in a line between
+    // The box of a label: its line, 2 px of padding and 1.6 px of border. The line is set, not left to the theme's font: in Home Assistant the
+    // line of Roboto is taller, and the labels sat 2 to 3 px below their points on the lines.
+    const BH = fs + 5;
+    const totalH  = tempH + (showPrecip ? BH + 3 : 0); // a strip for the rain labels below if precip enabled
     const MIN_SEP = BH + 5;
 
     // ── Pre-calculate y positions with min separation ──────────────────────
@@ -2077,8 +2162,8 @@ export class PlatinumWeatherCard extends LitElement {
     const tMax2 = showTemp && tAll.length ? Math.max(...tAll) : 0;
     const tMin2 = showTemp && tAll.length ? Math.min(...tAll) : 0;
     const tRng2 = tMax2 - tMin2 || 1;
-    const tTop2 = 16;
-    const tBot2 = tempH - 16;
+    const tTop2 = 16 * k;
+    const tBot2 = tempH - 16 * k;
     const tyRaw = (t: number) => tTop2 + (tMax2 - t) / tRng2 * (tBot2 - tTop2);
 
     const tempYs: { maxY: number; minY: number }[] = data.map(d => {
@@ -2126,7 +2211,7 @@ export class PlatinumWeatherCard extends LitElement {
     const _precipSet = Number(this._config.option_precip_chart_min);
     const _precipFloor = isFinite(_precipSet) && this._config.option_precip_chart_min !== undefined && this._config.option_precip_chart_min !== null && String(this._config.option_precip_chart_min) !== ''
       ? Math.max(0, _precipSet)
-      : (/^\s*in(ch(es)?)?\s*$/i.test(String(_precipRawUnit ?? '')) ? 0.4 : 10);
+      : (/^\s*in(ch(es)?)?\s*$/i.test(String(_precipRawUnit ?? '')) ? 0.4 : /^\s*cm\s*$/i.test(String(_precipRawUnit ?? '')) ? 1 : 10);
 
     // ── Per-column HTML ────────────────────────────────────────────────────
     const colItems = data.map((d, i) => {
@@ -2136,8 +2221,8 @@ export class PlatinumWeatherCard extends LitElement {
       if (showTemp && isFinite(tempYs[i].maxY) && isFinite(tempYs[i].minY)) {
         const maxTop = tempYs[i].maxY - BH / 2;
         const minTop = tempYs[i].minY - BH / 2;
-        colHtml += `<div style="position:absolute;top:${maxTop}px;left:50%;transform:translateX(-50%);border:0.8px solid rgba(255,152,0,0.9);border-radius:2.5px;background:var(--pwcc-chart-label-background, ${labelBg});padding:1px 4px;font-size:8px;color:var(--pwcc-chart-label-color, ${labelFg});white-space:nowrap;">${Math.round(d.maxT)}°</div>`;
-        colHtml += `<div style="position:absolute;top:${minTop}px;left:50%;transform:translateX(-50%);border:0.8px solid rgba(90,150,210,0.9);border-radius:2.5px;background:var(--pwcc-chart-label-background, ${labelBg});padding:1px 4px;font-size:8px;color:var(--pwcc-chart-label-color, ${labelFg});white-space:nowrap;">${Math.round(d.minT)}°</div>`;
+        colHtml += `<div style="position:absolute;top:${maxTop}px;left:50%;transform:translateX(-50%);border:0.8px solid rgba(255,152,0,0.9);border-radius:2.5px;background:var(--pwcc-chart-label-background, ${labelBg});padding:1px 4px;font-size:${fs}px;line-height:${fs + 1.4}px;color:var(--pwcc-chart-label-color, ${labelFg});white-space:nowrap;">${Math.round(d.maxT)}°</div>`;
+        colHtml += `<div style="position:absolute;top:${minTop}px;left:50%;transform:translateX(-50%);border:0.8px solid rgba(90,150,210,0.9);border-radius:2.5px;background:var(--pwcc-chart-label-background, ${labelBg});padding:1px 4px;font-size:${fs}px;line-height:${fs + 1.4}px;color:var(--pwcc-chart-label-color, ${labelFg});white-space:nowrap;">${Math.round(d.minT)}°</div>`;
       }
       if (showPrecip) {
         const pMax  = Math.max(...data.map(x => x.precip), _precipFloor, 0.1);
@@ -2145,11 +2230,11 @@ export class PlatinumWeatherCard extends LitElement {
         if (d.precip > 0) {
           const bH    = Math.max((d.precip / pMax) * maxBarH, 2);
           const bTop  = tempH - bH;
-          const label = (this.constructor as typeof PlatinumWeatherCard)._escapeHtml((d.precip % 1 === 0 ? String(d.precip) : d.precip.toFixed(1)) + ' ' + _precipUnit);
+          const label = (this.constructor as typeof PlatinumWeatherCard)._escapeHtml(this._localNumber(d.precip, d.precip % 1 === 0 ? 0 : 1) + ' ' + _precipUnit);
           // Bar behind everything (z-index 0), rising from bottom of temp area
           colHtml = `<div style="position:absolute;top:${bTop}px;left:0;right:0;height:${bH}px;background:rgba(151,230,255,0.50);border-radius:2px 2px 0 0;z-index:0;"></div>` + colHtml;
           // Label centered ON the baseline
-          colHtml += `<div style="position:absolute;top:${tempH - 6}px;left:50%;transform:translateX(-50%);border:0.8px solid rgba(115,198,239,0.85);border-radius:2.5px;background:var(--pwcc-chart-label-background, ${labelBgRain});padding:1px 4px;font-size:8px;color:var(--pwcc-chart-label-color, ${labelFg});white-space:nowrap;">${label}</div>`;
+          colHtml += `<div style="position:absolute;top:${tempH - Math.floor(BH / 2)}px;left:50%;transform:translateX(-50%);border:0.8px solid rgba(115,198,239,0.85);border-radius:2.5px;background:var(--pwcc-chart-label-background, ${labelBgRain});padding:1px 4px;font-size:${fs}px;line-height:${fs + 1.4}px;color:var(--pwcc-chart-label-color, ${labelFg});white-space:nowrap;">${label}</div>`;
         } else {
           // 0mm: subtle dash at baseline
           colHtml += `<div style="position:absolute;top:${tempH - 1}px;left:0;right:0;height:2px;background:rgba(151,230,255,0.15);border-radius:1px;"></div>`;
@@ -2264,6 +2349,9 @@ export class PlatinumWeatherCard extends LitElement {
     //tjl added. Extend Hass to include "formatEntityState"
     this.hassExtended = this.hass as HassFormatEntityState;
 
+    // the weather behind the card, if it is asked for
+    this._fxPlan = this._effectsPlan();
+
     //tjl added/modified
     //  from: https://github.com/home-assistant/frontend/blob/dev/src/panels/lovelace/cards/hui-weather-forecast-card.ts
     const forecastData = getForecast(
@@ -2295,7 +2383,10 @@ export class PlatinumWeatherCard extends LitElement {
   
     // An entity that is missing (deleted, renamed, not loaded yet) is a row at the top of the card, inside it: a box of Home Assistant's above the card
     // pushed the card out of its cell in the sections view, and one missing optional sensor left only the warning to be seen.
-    const configWarning = this._checkForErrors() ? this._showConfigWarning(this._error) : html``;
+    const warnings = this._checkForErrors() ? [...this._error] : [];
+    // a pack of icons that did not load: said in the same row, rather than icons that are invisible and no word (review of 2.7, finding 5)
+    for (const pack of failedPacks()) warnings.push(tCard(this.locale, 'icons_not_loaded').replace('{file}', `icons-${pack}.js`));
+    const configWarning = warnings.length ? this._showConfigWarning(warnings) : html``;
 
     const sections: TemplateResult[] = [];
     if (this._config.section_order !== undefined) {
@@ -2332,13 +2423,13 @@ export class PlatinumWeatherCard extends LitElement {
 
     htmlCode.push(html`
       <style>
-        ${this.styles}
+        ${this.styles}${this._fxPlan ? EFFECTS_CSS : ''}
       </style>
-      <ha-card class="card"
+      <ha-card class="card${this._fxHost('card')}"
         tabindex=${ifDefined(
           hasAction(this._config.tap_action) ? "0" : undefined
         )}
-        ><div class="content">
+        >${this._fxLayer('card')}<div class="content">
           ${configWarning}${sections}
         </div>
       </ha-card>
@@ -2469,12 +2560,6 @@ export class PlatinumWeatherCard extends LitElement {
     return this.slotValue('r8', this._config.slot_r8);
   }
 
-  // What a slot shows when it is not chosen (README: Default slot values).
-  private static readonly _DEFAULT_SLOTS: Record<string, string> = {
-    l1: 'forecast_max', l2: 'forecast_min', l3: 'wind', l4: 'pressure', l5: 'sun_next', l6: 'remove', l7: 'remove', l8: 'remove',
-    r1: 'popforecast', r2: 'humidity', r3: 'uv_summary', r4: 'moon', r5: 'sun_following', r6: 'remove', r7: 'remove', r8: 'remove',
-  };
-
   // Whether the entity of a setting is a source for a slot. An entity that the user set is one whatever it gives now (it may be unavailable for a minute, and a slot that comes and goes is worse than
   // a `---`). One that the card supplied from the weather entity, or a weather entity itself, is one if the attribute that the slot reads is there.
   private _hasEntitySource(key: string, attr: string): boolean {
@@ -2511,7 +2596,7 @@ export class PlatinumWeatherCard extends LitElement {
     const value = (this._config as any)[`slot_${position}`] as string | undefined;
     if (value === 'remove') return false;
     if (value !== undefined) return true;
-    const standing = PlatinumWeatherCard._DEFAULT_SLOTS[position];
+    const standing = SLOT_DEFAULTS[position];
     return standing !== undefined && standing !== 'remove' && this._defaultSlotHasSource(standing);
   }
 
@@ -2525,6 +2610,8 @@ export class PlatinumWeatherCard extends LitElement {
       case 'rainfall': return this.slotRainfall;
       case 'rain_rate': return this.slotRainRate;
       case 'uv_index': return this.slotUvIndex;
+      case 'pm25': return this._slotAir('pm25');
+      case 'pm10': return this._slotAir('pm10');
       case 'humidity': return this.slotHumidity;
       case 'pressure': return this.slotPressure;
       case 'observed_max': return this.slotObservedMax;
@@ -2555,7 +2642,7 @@ export class PlatinumWeatherCard extends LitElement {
 
     // If no value can be matched pass back a default for the slot, unless the card has nothing to read for it: a slot that nobody chose and that has no source is not drawn,
     // as the moon was not, and not a row of `---` that was never asked for. A slot that was chosen is drawn whatever it finds (the branch above).
-    const standing = PlatinumWeatherCard._DEFAULT_SLOTS[slot];
+    const standing = SLOT_DEFAULTS[slot];
     if (standing !== undefined) {
       if (standing !== 'remove' && !this._defaultSlotHasSource(standing)) return this.slotRemove;
       return this.slotValue(slot, standing);
@@ -2580,6 +2667,17 @@ export class PlatinumWeatherCard extends LitElement {
     if (f === undefined || f.length === 0) return undefined;
     if (this._stripForecastType !== 'twice_daily') return (f[0] as any)[prop];
     return this._getForecastPropFromWeather(f, new Date(f[0].datetime), prop);
+  }
+
+  // A number from a sensor state or a forecast, written with the decimal mark of the card's language and as many decimals as it came
+  // with (#104): the precipitation was shown as the sensor gave it, "0.0" beside "7,3" in German, French or Bulgarian. Anything
+  // that is no number ("---") is left as it is.
+  private _localNumber(value: unknown, decimals?: number): string {
+    const text = String(value ?? '').trim();
+    const n = Number(text);
+    if (text === '' || !isFinite(n)) return text;
+    const d = decimals ?? Math.min((text.split('.')[1] ?? '').replace(/\D.*$/, '').length, 6);
+    return n.toLocaleString(this.locale || navigator.language, { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
   get slotPopForecast(): TemplateResult {
@@ -2612,7 +2710,7 @@ export class PlatinumWeatherCard extends LitElement {
             <ha-icon icon="mdi:weather-rainy"></ha-icon>
           </div>
           <div class="slot-text pop-text">${pop}</div>${pop_units}<div class="slot-text">&nbsp;</div>
-          <div class="slot-text pop-text-today">${pos}</div>${pos_units}
+          <div class="slot-text pop-text-today">${this._localNumber(pos)}</div>${pos_units}
         </div>
       </li>
     `;
@@ -2667,7 +2765,7 @@ export class PlatinumWeatherCard extends LitElement {
         <div class="slot">
           <div class="slot-icon">
             <ha-icon icon="mdi:weather-rainy"></ha-icon>
-          </div>${this.localeTextPosToday}&nbsp;<div class="slot-text possible_today-text">${pos}</div>${units}
+          </div>${this.localeTextPosToday}&nbsp;<div class="slot-text possible_today-text">${this._localNumber(pos)}</div>${units}
         </div>
       </li>
     `;
@@ -2692,7 +2790,7 @@ export class PlatinumWeatherCard extends LitElement {
         <div class="slot">
           <div class="slot-icon">
             <ha-icon icon="mdi:weather-rainy"></ha-icon>
-          </div>${this.localeTextPosTomorrow}&nbsp;<div class="slot-text possible_tomorrow-text">${pos}</div>${units}
+          </div>${this.localeTextPosTomorrow}&nbsp;<div class="slot-text possible_tomorrow-text">${this._localNumber(pos)}</div>${units}
         </div>
       </li>
     `;
@@ -2700,6 +2798,101 @@ export class PlatinumWeatherCard extends LitElement {
 
   // How hard it is raining right now, as distinct from how much has fallen: the
   // rainfall slot totals millimetres, this one reports millimetres an hour.
+  // A reading of particulates, its number coloured by the band of the European index (#42). Only a concentration in µg/m³ is banded: a sensor
+  // in another unit, or none, such as the per-pollutant indices of WAQI, is shown as it comes, without a colour.
+  private _airReading(p: Pollutant): { value: number; band: number | null; unit: string } | null {
+    const entity = p === 'pm25' ? this._config.entity_pm25 : this._config.entity_pm10;
+    const st = entity ? this.hass.states[entity] : undefined;
+    const value = st ? Number(st.state) : NaN;
+    if (!st || !isFinite(value) || st.state === '') return null;
+    const unit = st.attributes?.unit_of_measurement;
+    // a concentration in µg/m³, or in mg/m³ turned into it (review of 2.7, finding 8: 0.2 mg/m³ showed as 0 and gave no warning); anything else,
+    // such as an index, as it comes and not banded
+    const per = microgramsPer(unit);
+    if (per !== null) return { value: value * per, band: airBand(p, value * per), unit: 'µg/m³' };
+    return { value, band: null, unit: typeof unit === 'string' ? unit : '' };
+  }
+
+  // The mean of the last hour of readings of a sensor, in µg/m³, and its band: the bands of the European index are for hourly values, and one
+  // reading of a cheap sensor over the line, a chimney or a gust, raised the warning and the next took it away (my review of 2.7).
+  private _airHour(p: Pollutant): { value: number; band: number } | null {
+    const entity = p === 'pm25' ? this._config.entity_pm25 : this._config.entity_pm10;
+    const r = this._airReading(p);
+    if (!entity || !r || r.band === null) return null;
+    const cls = this.constructor as typeof PlatinumWeatherCard;
+    const now = Date.now();
+    let samples = cls._airSamples.get(entity) ?? [];
+    const last = samples[samples.length - 1];
+    if (!last || now - last.t >= 30_000) samples.push({ t: now, v: r.value });
+    samples = samples.filter((x) => now - x.t <= 3_600_000);
+    cls._airSamples.set(entity, samples);
+    const mean = samples.reduce((a, x) => a + x.v, 0) / samples.length;
+    return { value: mean, band: airBand(p, mean) };
+  }
+
+  private _slotAir(p: Pollutant): TemplateResult {
+    const r = this._airReading(p);
+    // whole micrograms by default: the decimals of a cheap sensor are noise
+    const display = r === null ? '---'
+      : r.value.toLocaleString(this.locale, this._config.option_air_decimals === true
+        ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : { maximumFractionDigits: 0 });
+    const style = r?.band != null ? `color:${AIR_COLOURS[r.band]};` : '';
+    const title = r?.band != null ? tCard(this.locale, `air_${AIR_BANDS[r.band]}`) : '';
+    return html`
+      <li data-slot="${p}">
+        <div class="slot">
+          <div class="slot-icon">
+            <ha-icon icon="${p === 'pm25' ? 'mdi:blur' : 'mdi:blur-radial'}"></ha-icon>
+          </div>
+          <div class="slot-text">${p === 'pm25' ? 'PM2.5' : 'PM10'}&nbsp;</div>
+          <div class="slot-text air-text" style="${style}" title="${title}">${display}</div>
+          ${r === null || !r.unit ? html`` : html`<div class="slot-text unit">${r.unit}</div>`}
+        </div>
+      </li>
+    `;
+  }
+
+  // The humidity as a number, from a sensor or a weather entity, for the warning about the air: null when there is none
+  private get _humidityPercent(): number | null {
+    const entity = this._config.entity_humidity;
+    const st = entity ? this.hass.states[entity] : undefined;
+    if (!entity || !st) return null;
+    const v = Number(entity.startsWith('weather.') ? st.attributes?.humidity : st.state);
+    return isFinite(v) ? v : null;
+  }
+
+  // A row in the warnings when PM2.5 or PM10 is poor or worse by the European index (#42), the worse of the two, orange for poor and red
+  // beyond. Cheap sensors (an SDS011 and the like) read the droplets of fog as dust, so above 90% humidity the row says it may be fog.
+  private _renderAirWarning(): TemplateResult {
+    if (this._config.option_air_warning === false) return html``;
+    const readings = (['pm25', 'pm10'] as Pollutant[]).map((p) => ({ p, r: this._airHour(p) }))
+      .filter((x) => x.r !== null && x.r.band >= POOR) as { p: Pollutant; r: { value: number; band: number } }[];
+    if (!readings.length) return html``;
+    const worst = readings.reduce((a, b) => (b.r.band > a.r.band ? b : a));
+    const levelNum = worst.r.band === POOR ? '3' : '4';
+    const colour = levelNum === '4' ? '#f44336' : '#ff9800';
+    const tintRgb = levelNum === '4' ? '244, 67, 54' : '255, 152, 0';
+    const tintAlpha = levelNum === '4' ? '0.34' : '0.24';
+    const levelClass = levelNum === '4' ? 'warning-row level-red' : 'warning-row level-orange';
+    const fog = (this._humidityPercent ?? 0) > 90 ? ` · ${tCard(this.locale, 'air_fog')}` : '';
+    const name = worst.p === 'pm25' ? 'PM2.5' : 'PM10';
+    const headline = `${tCard(this.locale, 'air_quality')}: ${tCard(this.locale, `air_${AIR_BANDS[worst.r.band]}`)} · ${name} ${Math.round(worst.r.value)} µg/m³${fog}`;
+    if (this._warningStyle === 'classic') {
+      return html`
+        <div class="${levelClass} air-warning" style="border-left-color: ${colour}; background: rgba(${tintRgb}, ${tintAlpha});">
+          <ha-icon class="warning-icon" style="color: ${colour};" icon="mdi:blur"></ha-icon>
+          <div class="warning-text">${headline}</div>
+        </div>
+      `;
+    }
+    return html`
+      <div class="${levelClass} soft air-warning" style="--sev: ${colour};">
+        <ha-icon class="warning-icon" icon="mdi:blur"></ha-icon>
+        <div class="warning-text">${headline}</div>
+      </div>
+    `;
+  }
+
   get slotRainRate(): TemplateResult {
     const rate = this.measuredRainRate;
     const display = rate === null ? '---'
@@ -2754,7 +2947,8 @@ export class PlatinumWeatherCard extends LitElement {
       <li data-slot="uv_index">
         <div class="slot">
           <div class="slot-icon">
-            <ha-icon icon="mdi:weather-sunny-alert" style="${style}"></ha-icon>
+            <!-- the number carries the colour of the band; the icon is the colour of the other icons -->
+            <ha-icon icon="mdi:weather-sunny-alert"></ha-icon>
           </div>
           <div class="slot-text">${tCard(this.locale, this.compact ? 'uv_index_compact' : 'uv_index')}&nbsp;</div>
           <div class="slot-text uv-index-text" style="${style}">${display}</div>
@@ -2794,7 +2988,7 @@ export class PlatinumWeatherCard extends LitElement {
 
   // Pressure trend from an optional derivative/trend sensor:
   // numeric state → sign decides rising/steady/falling (|x| <= 0.05 ≈ steady);
-  // text states 'rising'/'steady'/'falling' (and up/down) also accepted
+  // text states 'rising'/'steady'/'falling' (and up/down, rising_quickly/falling_quickly) also accepted
   // The numeric state of entity_pressure_trend in hPa per hour, in whatever unit its sensor gives (hPa/h, inHg/h, mmHg/h, Pa/min,
   // hPa/3h...; no unit is hPa/h, as before), or null when it is no number (a trend in words, unknown). Read as hPa/h whatever its unit,
   // -0.06 inHg/h (about -2 hPa/h, falling fast) was steady.
@@ -2812,21 +3006,42 @@ export class PlatinumWeatherCard extends LitElement {
     return pressureToHpa(value, m[1]) / hours;
   }
 
+  // A trend in words, as a sensor with device_class enum gives it (rising_quickly, rising, steady, falling, falling_quickly; up, down
+  // and the like too), in hPa per hour. The figures follow the classes such a sensor sorts the change over three hours into, the WMO
+  // convention for the barometric tendency as the pws_wunderground integration applies it: steady under 0.5 hPa, rising or falling
+  // from 0.5 to 2.0, quickly from 2.0 up. Per hour that is 0.17 and 0.67, so a plain rise or fall is 0.4 hPa/h, the middle of its
+  // class, and a quick one is 1.0. Null when the state is not one of these words.
+  private get _trendWordHpaPerHour(): number | null {
+    const entity = this._config.entity_pressure_trend;
+    if (!entity || !this.hass.states[entity]) return null;
+    const s = String(this.hass.states[entity].state).toLowerCase().trim().replace(/[\s-]+/g, '_');
+    if (['rising_quickly', 'rising_rapidly', 'rising_fast'].includes(s)) return 1.0;
+    if (['falling_quickly', 'falling_rapidly', 'falling_fast'].includes(s)) return -1.0;
+    if (['rising', 'up', 'increasing'].includes(s)) return 0.4;
+    if (['falling', 'down', 'decreasing'].includes(s)) return -0.4;
+    if (['steady', 'stable'].includes(s)) return 0;
+    return null;
+  }
+
+  // The trend of entity_pressure_trend in hPa per hour, as both local forecasts read it: the number in the unit of its sensor, or a
+  // trend in words. Zambretti and Sager take it from here and nowhere else, so that one cannot learn a state the other does not know
+  // (Sager took only a number, and with a trend in words saw a steady barometer). Null without either.
+  private get _trendHpaPerHour(): number | null {
+    return this._trendHpaPerHourRaw ?? this._trendWordHpaPerHour;
+  }
+
   get pressureTrend(): 'rising' | 'steady' | 'falling' | null {
     const entity = this._config.entity_pressure_trend;
     if (!entity || !this.hass.states[entity]) return null;
-    const raw = this.hass.states[entity].state;
     const n = this._trendHpaPerHourRaw ?? NaN;
     if (!isNaN(n)) {
       if (n > 0.05) return 'rising';
       if (n < -0.05) return 'falling';
       return 'steady';
     }
-    const s = String(raw).toLowerCase();
-    if (['rising', 'up', 'increasing'].includes(s)) return 'rising';
-    if (['falling', 'down', 'decreasing'].includes(s)) return 'falling';
-    if (['steady', 'stable'].includes(s)) return 'steady';
-    return null;
+    const word = this._trendWordHpaPerHour;
+    if (word === null) return null;
+    return word > 0 ? 'rising' : word < 0 ? 'falling' : 'steady';
   }
 
   // A number from a state or an attribute, or null. Number(null) and Number('') are 0, which is not "not a number": a weather entity that
@@ -2869,25 +3084,9 @@ export class PlatinumWeatherCard extends LitElement {
     return pressure;
   }
 
-  // The temperature of entity_temperature in °C, for the sea-level correction: the state of a sensor in its unit_of_measurement, or the
-  // temperature attribute of a weather entity in its temperature_unit (°F and K converted; no unit is °C), or null. Sager read 68 °F as
-  // 68 °C and the state of a weather entity ('sunny') as nothing.
-  private get _temperatureC(): number | null {
-    const entity = this._config.entity_temperature;
-    if (!entity || !this.hass.states[entity]) return null;
-    const st = this.hass.states[entity];
-    const fromWeather = entity.match('^weather.') !== null;
-    const value = PlatinumWeatherCard._number(fromWeather ? st.attributes?.temperature : st.state);
-    if (value === null) return null;
-    const unit = String((fromWeather ? st.attributes?.temperature_unit : st.attributes?.unit_of_measurement) ?? '').replace(/[\s°º]/g, '').toUpperCase();
-    if (unit === 'F') return (value - 32) * 5 / 9;
-    if (unit === 'K') return value - 273.15;
-    return value;
-  }
-
   // Pressure change in hPa per hour, with the atmospheric tide removed.
   private get pressureTrendHpaPerHour(): number | null {
-    const raw = this._trendHpaPerHourRaw;
+    const raw = this._trendHpaPerHour;
     if (raw === null) return null;
     const lat = this.hass.config?.latitude;
     const lon = this.hass.config?.longitude;
@@ -2943,6 +3142,8 @@ export class PlatinumWeatherCard extends LitElement {
     // very differently under a clear sky and under a covered one.
     let text = tSager(this.locale, result.weather);
     if (text && !/[.!?]$/.test(text)) text += '.';
+    // the forecast is the line in large type; the sky, the wind and the temperature follow it in smaller type (_forecastSplit)
+    const main = text;
 
     // The sky goes in a sentence of its own rather than trailing the forecast:
     // several of Sager's phrases already end in a temperature clause, and
@@ -2971,6 +3172,7 @@ export class PlatinumWeatherCard extends LitElement {
         if (temp) text += ` ${tSager(this.locale, 'temp_label')} ${temp.toLowerCase()}.`;
       }
     }
+    this._forecastSplit = { main, details: text.slice(main.length).trim() };
     return text;
   }
 
@@ -2981,18 +3183,8 @@ export class PlatinumWeatherCard extends LitElement {
     if (this._config.option_local_forecast !== true || !entity || !this.hass.states[entity]) return null;
     const pressure = this._zambrettiPressureHpa;
     if (pressure === null) return null;
-    // Trend in hPa/h: numeric derivative sensor preferred, categorical mapped to ±0.2
-    let trend = 0.0;
-    const trendEntity = this._config.entity_pressure_trend;
-    if (trendEntity && this.hass.states[trendEntity]) {
-      const n = this._trendHpaPerHourRaw ?? NaN;
-      if (!isNaN(n)) {
-        trend = n;
-      } else {
-        const cat = this.pressureTrend;
-        trend = cat === 'rising' ? 0.2 : cat === 'falling' ? -0.2 : 0.0;
-      }
-    }
+    // Trend in hPa/h: a numeric derivative sensor, or a trend in words (±0.4, or ±1.0 when quick); steady without either
+    const trend = this._trendHpaPerHour ?? 0.0;
     const north = (this.hass.config?.latitude ?? 42) >= 0;
     const month = new Date().getMonth() + 1;
     // Wind direction only counts when it is both strong enough and steady enough.
@@ -3044,9 +3236,13 @@ export class PlatinumWeatherCard extends LitElement {
       // The tendency clause is read live from the same source as the pressure
       // slot's arrow, so the two can never contradict each other on screen.
       const shownCat = this.pressureTrend;
-      return shownCat ? `${text} ${tZambretti(this.locale, shownCat, true)}` : text;
+      const tendency = shownCat ? tZambretti(this.locale, shownCat, true) : '';
+      this._forecastSplit = { main: text, details: tendency };
+      return tendency ? `${text} ${tendency}` : text;
     }
-    return tZambretti(this.locale, this._zamShownKey);
+    const short = tZambretti(this.locale, this._zamShownKey);
+    this._forecastSplit = { main: short, details: '' };
+    return short;
   }
 
   // Wind bearing for the local forecast: the current bearing in degrees, or null
@@ -3096,7 +3292,7 @@ export class PlatinumWeatherCard extends LitElement {
       temp_maximums: c.entity_forecast_max, temp_minimums: c.entity_forecast_min,
       uv_summary: c.entity_uv_alert_summary, fire_danger: c.entity_fire_danger,
       wind: c.entity_wind_speed, wind_gust: c.entity_wind_gust, wind_kt: c.entity_wind_speed_kt,
-      visibility: c.entity_visibility, moon: c.entity_moon,
+      visibility: c.entity_visibility, moon: c.entity_moon, pm25: c.entity_pm25, pm10: c.entity_pm10,
       custom1: c.custom1_value, custom2: c.custom2_value, custom3: c.custom3_value, custom4: c.custom4_value,
     };
     const entity = map[slot];
@@ -3188,24 +3384,25 @@ export class PlatinumWeatherCard extends LitElement {
     `;
   }
 
+  // Today's forecast high or low, as the slots show it: the state of a sensor, or, when the key is a weather entity, today's figure of
+  // its forecast. The four slots that show it (forecast_max, forecast_min, temp_maximums, temp_minimums) take it from here, so that none
+  // of them reads the state of a weather entity, which is a condition ("sunny") and not a number.
+  // `whole` drops the decimals whatever option_today_temperature_decimals says:
+  // the brackets of temp_maximums and temp_minimums give a forecast to the degree.
+  private _todayForecastTemp(key: 'entity_forecast_max' | 'entity_forecast_min', whole = false): string {
+    const entity = this._config[key];
+    const stateObj = entity ? this.hass.states[entity] : undefined;
+    if (!entity || stateObj === undefined) return '---';
+    const raw = entity.match('^weather.') === null
+      ? stateObj.state
+      : this._firstDayProp(key === 'entity_forecast_max' ? 'temperature' : 'templow');
+    if (raw === undefined || raw === null || raw === '' || !Number.isFinite(Number(raw))) return '---';
+    const digits = !whole && this._config.option_today_temperature_decimals === true ? 1 : 0;
+    return Number(raw).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
   get slotForecastMax(): TemplateResult {
-    //tjl using new forecast subscribe method.
-    const temp_max = this._firstDayProp('temperature');
-
-    const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
-    
-    const temp = this._config.entity_forecast_max && this.hass.states[this._config.entity_forecast_max] !== undefined
-      ? this._config.entity_forecast_max.match('^weather.') === null
-        ? (this.hass.states[this._config.entity_forecast_max].state === 'unknown' || this.hass.states[this._config.entity_forecast_max].state === 'unavailable')
-          ? '---'
-          : (Number(this.hass.states[this._config.entity_forecast_max].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-        : temp_max !== undefined
-      //: this.hass.states[this._config.entity_forecast_max].attributes.forecast[0].temperature !== undefined
-          ? (Number(temp_max)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-        //? (Number(this.hass.states[this._config.entity_forecast_max].attributes.forecast[0].temperature)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-          : '---'
-      : "---";
-
+    const temp = this._todayForecastTemp('entity_forecast_max');
     const units = temp !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     return html`
       <li data-slot="forecast_max">
@@ -3221,21 +3418,7 @@ export class PlatinumWeatherCard extends LitElement {
   }
 
   get slotForecastMin(): TemplateResult {
-    //tjl using new forecast subscribe method.
-    const temp_low = this._firstDayProp('templow');
-
-    const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
-    const temp = this._config.entity_forecast_min && this.hass.states[this._config.entity_forecast_min] !== undefined
-      ? this._config.entity_forecast_min.match('^weather.') === null
-        ? (this.hass.states[this._config.entity_forecast_min].state === 'unknown' || this.hass.states[this._config.entity_forecast_min].state === 'unavailable')
-          ? '---'
-          : (Number(this.hass.states[this._config.entity_forecast_min].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-        : temp_low !== undefined
-      //: this.hass.states[this._config.entity_forecast_min].attributes.forecast[0].templow !== undefined
-          ? (Number(temp_low)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-        //? (Number(this.hass.states[this._config.entity_forecast_min].attributes.forecast[0].templow)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-          : '---'
-      : "---";
+    const temp = this._todayForecastTemp('entity_forecast_min');
     const units = temp !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
     return html`
       <li data-slot="forecast_min">
@@ -3288,46 +3471,41 @@ export class PlatinumWeatherCard extends LitElement {
     `;
   }
 
-  get slotTempMaximums(): TemplateResult {
+  // "Max 18°C (20°)": the measured figure with its unit, then today's forecast in
+  // brackets, smaller and paler. Half a card is about 160 px wide, and the long
+  // form ("Obs Max 18°C (Fore 20°C)") ran under the slot beside it in most
+  // languages. What the two figures are is in the tooltip.
+  private _slotTempExtreme(kind: 'max' | 'min'): TemplateResult {
     const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
-    const temp_obs = this._config.entity_observed_max && this.hass.states[this._config.entity_observed_max] !== undefined ? (Number(this.hass.states[this._config.entity_observed_max].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
-    const temp_for = this._config.entity_forecast_max && this.hass.states[this._config.entity_forecast_max] !== undefined ? (Number(this.hass.states[this._config.entity_forecast_max].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
+    const entity = kind === 'max' ? this._config.entity_observed_max : this._config.entity_observed_min;
+    const stateObj = entity ? this.hass.states[entity] : undefined;
+    const observed = stateObj === undefined || stateObj.state === '' ? NaN : Number(stateObj.state);
+    const temp_obs = Number.isFinite(observed)
+      ? observed.toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+      : "---";
+    const temp_for = this._todayForecastTemp(kind === 'max' ? 'entity_forecast_max' : 'entity_forecast_min', true);
     const units = temp_obs !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
+    const degree = temp_for !== "---" ? '°' : '';
     return html`
-      <li data-slot="temp_maximums">
+      <li data-slot="temp_${kind}imums" title=${tCard(this.locale, `temp_${kind}_hint`)}>
         <div class="slot">
           <div class="slot-icon">
-            <ha-icon icon="mdi:thermometer-high"></ha-icon>
+            <ha-icon icon=${kind === 'max' ? 'mdi:thermometer-high' : 'mdi:thermometer-low'}></ha-icon>
           </div>
-          <div class="slot-text">${this.localeTextObsMax}&nbsp;</div>
-          <div class="slot-text observed-max-text">${temp_obs}</div>${units}
-          <div class="slot-text">&nbsp;(${this.localeTextFore}&nbsp;</div>
-          <div class="slot-text forecast-max-text">${temp_for}</div>${units}
-          <div class="slot-text">)</div>
+          <div class="slot-text">${tCard(this.locale, `temp_${kind}_short`)}&nbsp;</div>
+          <div class="slot-text observed-${kind}-text">${temp_obs}</div>${units}
+          <div class="slot-text trim slot-forecast">&nbsp;(<span class="forecast-${kind}-text">${temp_for}</span>${degree})</div>
         </div>
       </li>
     `;
   }
 
+  get slotTempMaximums(): TemplateResult {
+    return this._slotTempExtreme('max');
+  }
+
   get slotTempMinimums(): TemplateResult {
-    const digits = this._config.option_today_temperature_decimals === true ? 1 : 0;
-    const temp_obs = this._config.entity_observed_min && this.hass.states[this._config.entity_observed_min] !== undefined ? (Number(this.hass.states[this._config.entity_observed_min].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
-    const temp_for = this._config.entity_forecast_min && this.hass.states[this._config.entity_forecast_min] !== undefined ? (Number(this.hass.states[this._config.entity_forecast_min].state)).toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "---";
-    const units = temp_obs !== "---" ? html`<div class="unit-temp-small">${this.getUOM('temperature')}</div>` : html``;
-    return html`
-      <li data-slot="temp_minimums">
-        <div class="slot">
-          <div class="slot-icon">
-            <ha-icon icon="mdi:thermometer-low"></ha-icon>
-          </div>
-          <div class="slot-text">${this.localeTextObsMin}&nbsp;</div>
-          <div class="slot-text observed-min-text">${temp_obs}</div>${units}
-          <div class="slot-text">&nbsp;(${this.localeTextFore}&nbsp;</div>
-          <div class="slot-text forecast-min-text">${temp_for}</div>${units}
-          <div class="slot-text">)</div>
-        </div>
-      </li>
-    `;
+    return this._slotTempExtreme('min');
   }
 
   get slotUvSummary(): TemplateResult {
@@ -3376,21 +3554,28 @@ export class PlatinumWeatherCard extends LitElement {
     }
   }
 
+  // "(Gust 29km/h)": the label, then the figure and its unit as one piece that is never split
+  private _gustPiece(value: string, units: TemplateResult): TemplateResult {
+    return html`<span class="slot-gust"><div class="slot-text">(${this.localeTextGust}</div><span class="slot-piece"><div class="slot-text">${value}</div>${units})</span></span>`;
+  }
+
   get slotWind(): TemplateResult {
-    const beaufort = this._config.entity_wind_speed && this._config.option_show_beaufort ? html`<div class="slot-text">BFT: ${this.currentBeaufort} -&nbsp;</div>` : "";
-    const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>` : "";
+    const beaufort = this._config.entity_wind_speed && this._config.option_show_beaufort ? html`<div class="slot-text">BFT: ${this.currentBeaufort} -</div>` : "";
+    const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}</div>` : "";
     const units = html`<div class="slot-text unit">${this.currentWindSpeedUnit}</div>`;
-    const speed = this._config.entity_wind_speed ? html`<div class="slot-text">${this.currentWindSpeed}</div>${units}&nbsp;` : "";
+    const speed = this._config.entity_wind_speed ? html`<span class="slot-piece"><div class="slot-text">${this.currentWindSpeed}</div>${units}</span>` : "";
     // supplied by the card, and the provider gives no gusts: no "(Gust ---)", the way a missing feels-like leaves no line
     const noGusts = this._impliedKeys.has('entity_wind_gust') && this.currentWindGust === '---';
-    const gust = this._config.entity_wind_gust && this._config.option_show_gust_in_wind !== false && !noGusts ? html`<div class="slot-text">(${this.localeTextGust} ${this.currentWindGust}</div>${units})` : "";
+    // the texts wrap after the icon (#107): in a narrow card the gust was cut off, "SSW 2km/h (Gu". The gust goes whole to the next
+    // line, and where even a line of its own is too narrow (a card of 6 columns, in Bulgarian) it breaks once, after its label
+    const gust = this._config.entity_wind_gust && this._config.option_show_gust_in_wind !== false && !noGusts ? this._gustPiece(this.currentWindGust, units) : "";
     return html`
       <li data-slot="wind">
         <div class="slot">
           <div class="slot-icon">
             ${this._windIcon('mdi:weather-windy', this._config.option_wind_bearing_icon)}
           </div>
-          ${beaufort}${bearing}${speed}${gust}
+          <span class="slot-wrap">${beaufort}${bearing}${speed}${gust}</span>
         </div>
       </li>
     `;
@@ -3413,18 +3598,18 @@ export class PlatinumWeatherCard extends LitElement {
   }
 
   get slotWindKt(): TemplateResult {
-    const beaufort = this._config.entity_wind_speed_kt && this._config.option_show_beaufort ? html`<div class="slot-text">BFT: ${this.currentBeaufortKt} -&nbsp;</div>` : "";
-    const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}&nbsp;</div>` : "";
+    const beaufort = this._config.entity_wind_speed_kt && this._config.option_show_beaufort ? html`<div class="slot-text">BFT: ${this.currentBeaufortKt} -</div>` : "";
+    const bearing = this._config.entity_wind_bearing ? html`<div class="slot-text">${this.currentWindBearing}</div>` : "";
     const units = html`<div class="slot-text unit">Kt</div>`;
-    const speed = this._config.entity_wind_speed_kt ? html`<div class="slot-text">${this.currentWindSpeedKt}</div>${units}&nbsp;` : "";
-    const gust = this._config.entity_wind_gust_kt ? html`<div class="slot-text">(${this.localeTextGust} ${this.currentWindGustKt}</div>${units})` : "";
+    const speed = this._config.entity_wind_speed_kt ? html`<span class="slot-piece"><div class="slot-text">${this.currentWindSpeedKt}</div>${units}</span>` : "";
+    const gust = this._config.entity_wind_gust_kt ? this._gustPiece(this.currentWindGustKt, units) : "";
     return html`
       <li data-slot="wind_kt">
         <div class="slot">
           <div class="slot-icon">
             <ha-icon icon="mdi:weather-windy"></ha-icon>
           </div>
-          ${beaufort}${bearing}${speed}${gust}
+          <span class="slot-wrap">${beaufort}${bearing}${speed}${gust}</span>
         </div>
       </li>
     `;
@@ -3546,8 +3731,8 @@ export class PlatinumWeatherCard extends LitElement {
     return isFinite(rate) ? rate : null;
   }
 
-  // The same rate in mm/h, for what compares it with thresholds in mm/h: the bands of the icon and the forecast. A gauge in another unit was
-  // read as mm/h, so 0.5 in/h, which is heavy rain, made the light-rain icon. The slot shows measuredRainRate, in the unit of the sensor.
+  // The same rate in mm/h, for what compares it with thresholds in mm/h: the bands of the icon, the forecast and the effects. A gauge in another
+  // unit was read as mm/h, so 0.5 in/h, which is heavy rain, made the light-rain icon. The slot shows measuredRainRate, in the unit of the sensor.
   get measuredRainRateMmH(): number | null {
     const rate = this.measuredRainRate;
     if (rate === null) return null;
@@ -3622,17 +3807,22 @@ export class PlatinumWeatherCard extends LitElement {
   // the entity of the hourly forecast and the card's own weather entity, by the same attribute (met.no gives it). On 26 October at 21:11 Sager
   // said "fair and cooler" under a sky that met.no gave as 99% covered, for want of a sky to read. Null when nothing gives a number.
   get providerCloudFraction(): number | null {
-    const named = this._config.entity_cloud_cover;
-    if (named && this.hass.states[named]) {
-      const st = this.hass.states[named];
-      const f = PlatinumWeatherCard._percentToFraction(named.startsWith('weather.') ? st.attributes?.cloud_coverage : st.state);
-      if (f !== null) return f;
-    }
+    const f = this.namedCloudFraction;
+    if (f !== null) return f;
     for (const entity of [this._config.entity_hourly, this._config.weather_entity]) {
       const f = PlatinumWeatherCard._percentToFraction(entity ? this.hass.states[entity]?.attributes?.cloud_coverage : undefined);
       if (f !== null) return f;
     }
     return null;
+  }
+
+  // The sky of the entity named for the night, entity_cloud_cover, as the slot reads it: the attribute cloud_coverage of a weather entity, or the
+  // state of a sensor, in per cent. Null when none is named or it gives no number; nothing is guessed from other entities here.
+  get namedCloudFraction(): number | null {
+    const named = this._config?.entity_cloud_cover;
+    const st = named ? this.hass?.states?.[named] : undefined;
+    if (!named || !st) return null;
+    return PlatinumWeatherCard._percentToFraction(named.startsWith('weather.') ? st.attributes?.cloud_coverage : st.state);
   }
 
   // A percentage, 0 to 100, as a fraction; null for anything that is not one (unknown, unavailable, empty, text, out of range).
@@ -3665,6 +3855,18 @@ export class PlatinumWeatherCard extends LitElement {
     const sorted = samples.map((s) => s.f).sort((a, b) => a - b);
     const mid = Math.floor(sorted.length / 2);
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  // The sun too low for a pyranometer to say anything: after dark, or under the cut-off of the morning or the evening (option_cloud_min_elevation_am
+  // and _pm, 10 degrees unless set), the cut-offs _instantCloudFraction uses. With no sun entity, the night alone.
+  private get _sunTooLowForPyranometer(): boolean {
+    const sunState = this._config.entity_sun ? this.hass.states[this._config.entity_sun] : undefined;
+    const elevation = Number(sunState?.attributes?.elevation);
+    if (!sunState || !isFinite(elevation)) return this.dayOrNight === 'night';
+    const azimuth = Number(sunState.attributes?.azimuth);
+    const evening = isFinite(azimuth) ? azimuth > 180 : false;
+    const configured = Number(evening ? this._config.option_cloud_min_elevation_pm : this._config.option_cloud_min_elevation_am);
+    return elevation < (isFinite(configured) && configured > 0 ? configured : 10);
   }
 
   private get _instantCloudFraction(): number | null {
@@ -4149,8 +4351,9 @@ export class PlatinumWeatherCard extends LitElement {
         nextSunRise = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_rising).toLocaleTimeString(this.locale, { hour: '2-digit', minute: '2-digit', hour12: false }) : "";
         break;
       case 'system':
-        nextSunSet = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_setting).toLocaleTimeString(navigator.language, { timeStyle: 'short' } as Intl.DateTimeFormatOptions).replace(" am", "am").replace(" pm", "pm") : "";
-        nextSunRise = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_rising).toLocaleTimeString(navigator.language, { timeStyle: 'short' } as Intl.DateTimeFormatOptions).replace(" am", "am").replace(" pm", "pm") : "";
+        // the language of the card, as the time of the update has it (#104): the browser's language gave 4:35 PM on a German card
+        nextSunSet = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_setting).toLocaleTimeString(this.locale || navigator.language, { timeStyle: 'short' } as Intl.DateTimeFormatOptions).replace(" am", "am").replace(" pm", "pm") : "";
+        nextSunRise = this._config.entity_sun && (this.hass.states[this._config.entity_sun] !== undefined) ? new Date(this.hass.states[this._config.entity_sun].attributes.next_rising).toLocaleTimeString(this.locale || navigator.language, { timeStyle: 'short' } as Intl.DateTimeFormatOptions).replace(" am", "am").replace(" pm", "pm") : "";
         break;
     }
     if ((this._config.entity_sun) && (this.hass.states[this._config.entity_sun] !== undefined)) {
@@ -4253,9 +4456,149 @@ export class PlatinumWeatherCard extends LitElement {
     }
   }
 
-  // get the icon that matches the current conditions
-  private _getIconUrl(iconName: string, forForecast = false, night = false): string {
-    const pack = this._config?.icon_pack ?? 'default';
+  // The weather behind the card (see effects.ts). Worked out once per draw, from the name the
+  // card settled on for its icon, so that the picture and the effect cannot disagree.
+  private _fxPlan: EffectPlan | null = null;
+
+  private _effectsPlan(): EffectPlan | null {
+    const quality = this._config?.option_effects;
+    if (quality !== 'subtle' && quality !== 'full') return null;
+    const force = this._effectsBeaufort();
+    return effectPlan({
+      iconName: this._effectiveIconName(this._weatherIcon(this.forecastIcon)),
+      night: this.dayOrNight === 'night',
+      rainRateMmH: this._gaugeRateForIcon(),
+      cloudFraction: this.measuredCloudFraction,
+      beaufort: force,
+      // a strike of more than half an hour ago does not flash: a sensor that keeps the last distance until the next strike would flash for days
+      lightningKm: this._lightningFresh() ? this._lightningDistance()?.km ?? null : null,
+      temperatureC: this._temperatureC,
+      visibilityKm: this._visibilityKm,
+      sunElevation: this._sunAttribute('elevation'),
+      sunMorning: (() => { const az = this._sunAttribute('azimuth'); return az === null ? null : az < 180; })(),
+      minutesSinceRain: this._minutesSinceRain(),
+      quality,
+    });
+  }
+
+  // The Beaufort force of the wind for the effects, from the reading in its unit (a sensor, or the wind_speed of a weather entity): currentBeaufort
+  // reads the state of entity_wind_speed in mph or m/s, so a card of a weather entity alone had no wind, and a sensor in knots was read as km/h.
+  private _effectsBeaufort(): number | null {
+    const r = this._reading(this._config.entity_wind_speed, 'wind_speed', 'wind_speed_unit');
+    if (!r) return null;
+    if (/^\s*(b(eau)?f(or)?t?|beaufort)\s*$/i.test(r.unit)) return Math.max(0, Math.min(12, Math.round(r.value)));
+    // no unit: the one of the unit system of Home Assistant
+    const kmh = windSpeedToKmh(r.value, r.unit || (this.getUOM('length') === 'mi' ? 'mph' : 'km/h'));
+    // the upper bound of each force in km/h, 0 to 11; above 117 km/h is 12
+    const upper = [0.99, 5, 11, 19, 28, 38, 49, 61, 74, 88, 102, 117];
+    const f = upper.findIndex((u) => kmh <= u);
+    return f === -1 ? 12 : f;
+  }
+
+  // the distance to the last strike is fresh: changed within half an hour (Blitzortung clears it by itself; others keep it until the next strike)
+  private _lightningFresh(): boolean {
+    const entity = this._config?.entity_lightning_distance;
+    const changed = entity ? this.hass?.states?.[entity]?.last_changed : undefined;
+    if (!changed) return true;
+    const t = Date.parse(changed);
+    return !isFinite(t) || Date.now() - t <= 30 * 60 * 1000;
+  }
+
+  // The readings the effects work from, as numbers in the units the effects want. The card's own getters
+  // return text, in the language of the card, which is no use to arithmetic.
+  private _reading(entity: string | undefined, weatherAttribute: string, unitAttribute: string): { value: number; unit: string } | null {
+    if (!entity) return null;
+    const st = this.hass?.states?.[entity];
+    if (!st) return null;
+    const fromWeather = entity.match('^weather.') !== null;
+    const raw = fromWeather ? st.attributes?.[weatherAttribute] : (st.state === 'unknown' || st.state === 'unavailable' ? undefined : st.state);
+    const value = raw === undefined || raw === null || raw === '' ? NaN : Number(raw);
+    if (!isFinite(value)) return null;
+    return { value, unit: String(st.attributes?.[fromWeather ? unitAttribute : 'unit_of_measurement'] ?? '') };
+  }
+
+  // The temperature of entity_temperature in °C: the state of a sensor in its unit_of_measurement, or the temperature attribute of a weather entity
+  // in its temperature_unit (°F and K converted); with no unit, the one of the unit system of Home Assistant. For the effects and for the
+  // sea-level correction of Sager and Zambretti (Sager read 68 °F as 68 °C, and the state of a weather entity as nothing).
+  private get _temperatureC(): number | null {
+    const r = this._reading(this._config?.entity_temperature, 'temperature', 'temperature_unit');
+    if (!r) return null;
+    const unit = (r.unit || this.getUOM('temperature')).replace(/[\s°º]/g, '').toUpperCase();
+    if (unit === 'F') return (r.value - 32) * 5 / 9;
+    if (unit === 'K') return r.value - 273.15;
+    return r.value;
+  }
+
+  private get _visibilityKm(): number | null {
+    const r = this._reading(this._config?.entity_visibility, 'visibility', 'visibility_unit');
+    if (!r) return null;
+    const unit = (r.unit || this.getUOM('length')).trim().toLowerCase();
+    if (unit.startsWith('mi')) return r.value * 1.609344;
+    if (unit === 'm') return r.value / 1000;
+    if (unit === 'ft') return r.value * 0.0003048;
+    return r.value;
+  }
+
+  // How long ago the gauge last read rain, in minutes: null when it rains now, when there is no gauge, or
+  // when it has not been seen to rain.
+  private _minutesSinceRain(): number | null {
+    const live = this.measuredRainRate;
+    if (live === null || live > 0) return null;
+    const gauge = this._config.entity_rain_rate;
+    const last = gauge ? (this.constructor as typeof PlatinumWeatherCard)._gaugeRain.get(gauge) : undefined;
+    if (!last) return null;
+    return (Date.now() - last.t) / 60000;
+  }
+
+  private _sunAttribute(name: 'elevation' | 'azimuth'): number | null {
+    const entity = this._config?.entity_sun;
+    const v = entity ? Number(this.hass?.states?.[entity]?.attributes?.[name]) : NaN;
+    return isFinite(v) ? v : null;
+  }
+
+  private get _fxArea(): EffectsArea {
+    return this._config?.option_effects_area === 'card' ? 'card' : 'overview';
+  }
+
+  // the class that makes a section a host for the layer, and the layer itself
+  private _fxHost(area: EffectsArea): string {
+    return this._fxPlan && this._fxArea === area ? ' fx-host' : '';
+  }
+
+  private _fxLayer(area: EffectsArea): TemplateResult {
+    return this._fxPlan && this._fxArea === area ? effectsTemplate(this._fxPlan, area, this._fxBg) : html``;
+  }
+
+  // The card's background as a colour the effects can mix into (#86), read again when the theme
+  // or dark mode changes (a new hass.themes), and when the card is put on a page again (a view
+  // can have its own theme). Not on every update: reading a computed style is not free.
+  private _fxBg: string | undefined;
+  private _fxBgThemes: unknown;
+  private _fxBgRead = false;
+
+  private _readFxBackground(): void {
+    const themes = this.hass?.themes;
+    if (this._fxBgRead && themes === this._fxBgThemes) return;
+    this._fxBgRead = true;
+    this._fxBgThemes = themes;
+    const read = () => {
+      const bg = effectsBackground(this);
+      if (bg !== this._fxBg) { this._fxBg = bg; this.requestUpdate(); }
+    };
+    read();
+    // Home Assistant may put the new theme on the page a moment after the card hears of it
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (this.isConnected) read(); });
+  }
+
+  // The name the card settles on for the icon: the provider's, then the sun's word on day
+  // and night, then what the sensors can see. Everything that draws the weather from the
+  // state of the sky (the icon, and the effects behind it) asks here, so they cannot disagree.
+  // Whether the icon that _effectiveIconName gave was decided by the sensors (the measured sky), and not by the provider. The photoreal pack draws the two differently
+  // for the second level: broken clouds for a sky of 55 to 85 per cent that was measured, and the sun with a cloud for what a provider calls partly cloudy.
+  private _skyMeasured = false;
+
+  private _effectiveIconName(iconName: string, forForecast = false, night = false): string {
+    this._skyMeasured = false;
     // A forecast icon is a day icon: a day's icon is the day's. An hour that is night is the exception, and says so.
     let adjusted = forForecast ? iconName.replace('-night', '-day') : iconName;
     if (forForecast && night) adjusted = adjusted.replace('-day', '-night');
@@ -4319,7 +4662,13 @@ export class PlatinumWeatherCard extends LitElement {
             : 'rainy-3';
         adjusted = `${name}-${this.dayOrNight}`;
       } else if (isPlainSky) {
-        const cloud = this.measuredCloudFraction;
+        const measured = this.measuredCloudFraction;
+        // When the pyranometer has nothing to say (after dark, or the sun under its cut-off), the sky of the entity named for the night, which
+        // the cloud slot shows and Sager reads: the icon read the provider alone, and on 6 November at 20:14 a partly cloudy night (a station of
+        // Weather Underground, which measures no cloud) stood beside a cloud cover of 1% and "the sky is clear" (met.no). A plain sky only:
+        // a forecast of cloud does not overrule a claim of rain, snow or a storm, so sunlitAndDry above stays the pyranometer's.
+        // only when the sun is too low for a pyranometer: by day it changed the icon of a card with no pyranometer at all (my review of 2.7)
+        const cloud = measured ?? (this._sunTooLowForPyranometer ? this.namedCloudFraction : null);
         if (cloud === null && rainDenied) {
           // The gauge has ruled the rain out, and the sky cannot be measured —
           // after dark, or with the sun under the cut-off — so there is nothing
@@ -4339,7 +4688,8 @@ export class PlatinumWeatherCard extends LitElement {
           const EDGES = [0.25, 0.50, 0.75];
           const MARGIN = 0.05;
           const cls = this.constructor as typeof PlatinumWeatherCard;
-          const sensor = this._config.entity_solar_radiation ?? '';
+          // the band remembered for each source, so that the night sky does not hold the day's band, nor the day the night's
+          const sensor = measured !== null ? (this._config.entity_solar_radiation ?? '') : `night:${this._config.entity_cloud_cover ?? ''}`;
           const band = cls._cloudBand.get(sensor) ?? null;
           let target = EDGES.filter((e) => cloud >= e).length;
           if (band !== null && target !== band) {
@@ -4350,9 +4700,19 @@ export class PlatinumWeatherCard extends LitElement {
           // Every band has a day and a night file; a bare name matches nothing
           // and the card renders N/A.
           adjusted = `${['clear', 'cloudy-1', 'cloudy-2', 'cloudy-3'][target]}-${this.dayOrNight}`;
+          // measured only when the pyranometer gave it: the photoreal pack draws a measured sky of 55 to 85 per cent as broken clouds
+          this._skyMeasured = measured !== null;
         }
       }
     }
+    return adjusted;
+  }
+
+  // get the icon that matches the current conditions
+  private _getIconUrl(iconName: string, forForecast = false, night = false): string {
+    const pack = this._config?.icon_pack ?? 'default';
+    const adjusted = this._effectiveIconName(iconName, forForecast, night);
+    const measured = this._skyMeasured;
 
     if (pack === 'default') {
       const prefix = this._config?.option_static_icons ? 's-' : 'a-';
@@ -4360,19 +4720,34 @@ export class PlatinumWeatherCard extends LitElement {
     }
 
     const wccName = this._iconToWcc(adjusted);
-    if (pack === 'wcc-2') return `/hacsfiles/weather-chart-card/icons2/${wccName}.svg`;
     if (pack === 'ha-official')
       return `https://cdn.jsdelivr.net/gh/scinos/lovelace-weather-icons@main/svg/${this._iconToHa(adjusted)}.svg`;
 
     const metName = this._iconToMeteocons(adjusted);
     if (pack === 'meteocons-fill') return `https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/fill/all/${metName}.svg`;
     if (pack === 'meteocons-line') return `https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/line/all/${metName}.svg`;
+    // The photoreal pack is WebPs in one module beside the card (p-<name>.webp, #41): the names of the custom pack, and more for the levels.
+    // The pack is asked for with the version of the card in its address, which is what keeps a phone from showing an older picture.
+    if (pack === 'photoreal') return this._iconBaseUrl() + 'p-' + this._iconToPhotoreal(adjusted, measured) + '.webp';
     if (pack === 'custom' && this._config?.icon_pack_path)
       return this._config.icon_pack_path.replace('{condition}', wccName);
 
-    // fallback to default
+    // a pack the card does not know is the default pack: so is wcc-2, the amCharts icons as Weather Chart Card ships them, the same drawings
+    // with fewer pictures, which went in 2.7, so that a configuration that still names it does not break
     const prefix = this._config?.option_static_icons ? 's-' : 'a-';
     return this._iconBaseUrl() + prefix + adjusted + '.svg';
+  }
+
+  // The picture for an icon address: a file of the card's own packs is taken from the module of its pack (#41), and any other address
+  // (a CDN, a custom path) is the address. _getIconUrl keeps naming the file, which says which picture it is.
+  private _iconSrc(url: string): string {
+    const base = this._iconBaseUrl();
+    // a pack of the user's own, or one from a CDN, is its address, even with files named a-, s- or p- beside the card (review of 2.7, finding 6)
+    const pack = this._config?.icon_pack ?? 'default';
+    if (pack === 'custom' || pack === 'ha-official' || pack.startsWith('meteocons')) return url;
+    if (!url.startsWith(base)) return url;
+    const file = url.slice(base.length).split('?')[0];
+    return iconData(base, file, CARD_VERSION, () => this.requestUpdate()) ?? url;
   }
 
   // Base directory of the card JS — strips filename AND query string
@@ -4449,6 +4824,19 @@ export class PlatinumWeatherCard extends LitElement {
     if (/thunder/.test(n)) return 'lightning-rain';
     if (/^(exceptional|tornado|hurricane)/.test(n)) return 'exceptional';
     return null;
+  }
+
+  // The photoreal pack has more pictures than the names of the custom pack, so that the levels of the sky and of the rain
+  // can be told apart: a small cloud, a partly cloudy sky, and a sun nearly hidden; a light rain beside the rain. For the second level there are two pictures, because it has two sources:
+  // a sky that the sensors measured at 55 to 85 per cent is broken clouds (a sun or a moon with torn streaks of cloud in front), and what a provider calls partly cloudy, or a forecast of it, is the sun with a cloud.
+  // The custom pack keeps to its fifteen names.
+  // It has a picture of its own for what the custom pack draws as a tornado, and it was not one: a tropical storm, dust, and a name that the card does not know at all.
+  private _iconToPhotoreal(iconName: string, measured = false): string {
+    if (iconName === 'tropical-storm' || iconName === 'dust' || iconName === 'unknown') return iconName;
+    const sky = /^cloudy-([123])-(day|night)$/.exec(iconName);
+    if (sky) return `${['mostlysunny', measured ? 'brokenclouds' : 'partlycloudy', 'mostlycloudy'][Number(sky[1]) - 1]}-${sky[2]}`;
+    if (/^rainy-1(-|$)/.test(iconName)) return 'lightrain';
+    return this._wccOrNull(iconName) ?? 'unknown';
   }
 
   // Maps our internal icon names to Home Assistant's own weather icons, which
@@ -4577,6 +4965,7 @@ export class PlatinumWeatherCard extends LitElement {
       case 'snowy_rainy':
       case 'snowyrainy': return this.iconSnowRain;
       case 'storm':
+      case 'storms': // the Bureau of Meteorology's plural (#95)
       case 'stormy': return this.iconStorm;
       case 'light-showers':
       case 'light-shower':
@@ -4587,6 +4976,7 @@ export class PlatinumWeatherCard extends LitElement {
       case 'heavy_showers':
       case 'heavy_shower':
       case 'pouring': return this.iconHeavyShowers;
+      case 'cyclone': // the Bureau of Meteorology's word for it
       case 'tropical-cyclone':
       case 'tropical_cyclone':
       case 'tropicalcyclone': return this.iconCyclone;
@@ -4603,7 +4993,8 @@ export class PlatinumWeatherCard extends LitElement {
       case 'lightning':
       case 'lightning-rainy':
       case 'lightning_rainy':
-      case 'thunderstorm': return this.iconLightning;
+      case 'thunderstorm':
+      case 'thunderstorms': return this.iconLightning;
       case 'windy-variant':
       case 'windy_variant': return this.iconWindyVariant;
     }
@@ -4765,10 +5156,6 @@ export class PlatinumWeatherCard extends LitElement {
 
   get localeTextObservedMin(): string { return tCard(this.locale, this.compact ? 'obs_min' : 'observed_min'); }
 
-  get localeTextObsMax(): string { return tCard(this.locale, 'obs_max'); }
-
-  get localeTextObsMin(): string { return tCard(this.locale, 'obs_min'); }
-
   get localeTextForecastMax(): string { return tCard(this.locale, this.compact ? 'forecast_max_compact' : 'forecast_max'); }
 
   get localeTextForecastMin(): string { return tCard(this.locale, this.compact ? 'forecast_min_compact' : 'forecast_min'); }
@@ -4776,8 +5163,6 @@ export class PlatinumWeatherCard extends LitElement {
   get localeTextPosToday(): string { return this.compact ? '' : tCard(this.locale, 'pos_today'); }
 
   get localeTextPosTomorrow(): string { return tCard(this.locale, this.compact ? 'pos_tomorrow_compact' : 'pos_tomorrow'); }
-
-  get localeTextFore(): string { return tCard(this.locale, 'fore'); }
 
   get localeTextUVRating(): string { return tCard(this.locale, 'uv_rating'); }
 
@@ -5120,12 +5505,21 @@ export class PlatinumWeatherCard extends LitElement {
         text-align: ${unsafeCSS(forecastTextAlignment)};
         line-height: 25px;
       }
+      /* what follows the forecast: the sky, the wind, the temperature, the pressure */
+      .forecast-details {
+        font-size: 14px;
+        line-height: 20px;
+        margin-top: 4px;
+        color: var(--secondary-text-color);
+      }
       .forecast-text-right {
         font-size: ${unsafeCSS(forecastTextFontSize)};
         text-align: ${unsafeCSS(forecastTextAlignment)};
         width: 100%;
         align-items: center;
         display: flex;
+        /* a column, so the details sit under the forecast and not glued to its end (#102) */
+        flex-direction: column;
         justify-content: center;
         line-height: 25px;
         margin-left: -40px;
@@ -5214,6 +5608,56 @@ export class PlatinumWeatherCard extends LitElement {
         flex: 0 0 auto;
         --mdc-icon-size: 20px;
       }
+      /* the soft style: the colour is the stripe and the icon, and it fades out to the right */
+      .warning-row.soft,
+      .warning-row.soft.level-orange,
+      .warning-row.soft.level-red {
+        position: relative;
+        overflow: hidden;
+        border-left: 0;
+        border-radius: 10px;
+        padding: 8px 12px 8px 14px;
+        background: linear-gradient(90deg,
+          color-mix(in srgb, var(--sev) 32%, transparent),
+          color-mix(in srgb, var(--sev) 7%, transparent) 65%,
+          transparent);
+      }
+      .warning-row.soft::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 7px;
+        bottom: 7px;
+        width: 3px;
+        border-radius: 3px;
+        background: var(--sev);
+      }
+      .warning-row.soft .warning-icon { color: var(--sev); }
+      .warning-row.soft.level-red {
+        padding: 10px 12px 10px 14px;
+        background: linear-gradient(90deg,
+          color-mix(in srgb, var(--sev) 44%, transparent),
+          color-mix(in srgb, var(--sev) 12%, transparent) 70%,
+          transparent);
+      }
+      .warning-pill {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: fit-content;
+        max-width: 100%;
+        margin: 0 0 4px;
+        padding: 4px 12px 4px 8px;
+        border-radius: 999px;
+        font-size: 0.9em;
+        background: color-mix(in srgb, var(--primary-text-color, #fff) 9%, transparent);
+        border: 1px solid color-mix(in srgb, var(--primary-text-color, #fff) 16%, transparent);
+        color: var(--secondary-text-color, var(--primary-text-color));
+      }
+      .warning-pill .warning-icon {
+        --mdc-icon-size: 16px;
+        color: var(--sev);
+      }
       .warning-text {
         flex: 1 1 auto;
         min-width: 0;
@@ -5265,6 +5709,43 @@ export class PlatinumWeatherCard extends LitElement {
         min-width: 0;
         width: 100%;
       }
+      /* the texts of the wind after its icon: they wrap, and the gust goes whole to a second line when the column is too narrow (#107) */
+      .slot-list .slot-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        min-width: 0;
+        /* the spaces between the direction, the speed and the gust: a gap is only there between two pieces on one line, so a piece
+           that goes to the next line starts at its edge, and does not leave a space alone on a line of its own */
+        column-gap: 0.25em;
+      }
+      .slot-list .slot-gust {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        max-width: 100%;
+        column-gap: 0.25em;
+      }
+      /* the speed and its unit, the figure of the gust and its unit: never split */
+      .slot-list .slot-piece {
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+      }
+      /* a wind slot that wraps grows by its second line instead of running into the next slot */
+      .slot-list li[data-slot="wind"], .slot-list li[data-slot="wind_kt"] {
+        height: auto;
+        min-height: 24px;
+      }
+      .slot-list li[data-slot="wind"] .slot-wrap, .slot-list li[data-slot="wind_kt"] .slot-wrap {
+        line-height: 22px;
+        min-height: 24px;
+        align-content: center;
+      }
+      /* on two lines or three the icon stays by the first, beside the direction it shows */
+      .slot-list li[data-slot="wind"] .slot, .slot-list li[data-slot="wind_kt"] .slot {
+        align-items: flex-start;
+      }
       .overview-tappable {
         cursor: pointer;
         border-radius: 6px;
@@ -5313,6 +5794,10 @@ export class PlatinumWeatherCard extends LitElement {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+      .slot-forecast {
+        font-size: 0.85em;
+        opacity: 0.65;
       }
       .label-text {
         display: table-cell;

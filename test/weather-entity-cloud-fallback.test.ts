@@ -68,13 +68,15 @@ describe('the cloud cover fallback and the weather entity alone', () => {
     c.el.remove();
   });
 
-  it('a measurement setting pointed at a sensor is a choice, as documented: nothing is filled in around it', async () => {
+  it('a measurement setting pointed at a sensor is read from it, and each of the others is still filled in', async () => {
     const c = await card({ entity_temperature: 'sensor.t' });
     expect(c.temp).toBe('18');                                   // 17.5, rounded: the sensor's
-    expect(c.icon).toBe('---');
-    expect(c.slots).toBe('forecast_max,forecast_min,popforecast');
-    expect(c.implied).not.toContain('entity_humidity');
-    expect(c.implied).not.toContain('entity_forecast_icon');
+    expect(c.icon).toBe('cloudy');
+    expect(c.slots).toBe(plain.slots);
+    expect(c.implied).toContain('entity_humidity');
+    expect(c.implied).toContain('entity_forecast_icon');
+    expect(c.implied).not.toContain('entity_temperature');
+    expect(c.implied).not.toContain('entity_cloud_cover');      // the sky stays the user's choice beside a station sensor
     c.el.remove();
   });
 });

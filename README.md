@@ -1,5 +1,12 @@
 <h1 align="center">Platinum Weather Card Plus Charts</h1>
 
+<p align="center">
+  <picture>
+    <source srcset="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/banner.webp" type="image/webp">
+    <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/banner.gif" alt="The card through sun, cloud, rain, a storm, snow, fog, dusk and a clear night, with the weather effects behind it, then the first page of the editor" width="720">
+  </picture>
+</p>
+
 **Everything about the weather, on one card:** now, the next hours and the days ahead, with charts; severe-weather warnings and lightning as they come; and a forecast of its own, read from your barometer. Start with a single weather entity and add your station's sensors as you go. In fifteen languages.
 
 It is at its best with a weather station of your own. A rain gauge and a pyranometer tell it what is happening outside right now, and it trusts them over the weather service.
@@ -17,9 +24,9 @@ Based on the original Platinum Weather Card by [@makin-things](https://www.githu
 [![CI](https://img.shields.io/github/actions/workflow/status/rudizl/platinum-weather-card-plus-charts/build.yml?branch=master&style=flat&label=CI)](https://github.com/rudizl/platinum-weather-card-plus-charts/actions/workflows/build.yml)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-daily.png" alt="The card with the Daily tab open, and its Charts section" width="400">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-daily.webp" alt="The card with the Daily tab open, and its Charts section" width="400">
   &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-hourly.png" alt="The same card with the Hourly tab open" width="400">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-hourly.webp" alt="The same card with the Hourly tab open" width="400">
 </p>
 
 ## What the card shows
@@ -33,10 +40,10 @@ Based on the original Platinum Weather Card by [@makin-things](https://www.githu
 - **Fifteen languages**, light and dark themes, the sections view, *Add to dashboard → By entity*, and an editor whose lists offer only the sensors that fit each field.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warning-levels.png" alt="Yellow, orange and red warnings, the red one for two hazards" width="460">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warning-levels.webp" alt="Yellow, orange and red warnings, the red one for two hazards" width="460">
 </p>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/languages.png" alt="The same card in German, French and Bulgarian" width="820">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/languages.webp" alt="The same card in German, French and Bulgarian" width="820">
 </p>
 
 ## Installation
@@ -60,7 +67,7 @@ The card is in the default catalogue of HACS, which from Home Assistant 2026.11 
    ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/add-by-entity.png" alt="Add to dashboard, By entity: the card offered for a weather entity, in two forms" width="640">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/add-by-entity.webp" alt="Add to dashboard, By entity: the card offered for a weather entity, in two forms" width="640">
 </p>
 
 **Betas.** On the card's page in the Marketplace, the ⋮ menu has **Include pre-releases**, after which the update offers the newest beta, and **Install another version**, to install a beta or to go back to the stable one. **Reinstall** downloads the installed version again. In HACS the same is ⋮ → **Redownload**, where you choose the version.
@@ -70,10 +77,10 @@ The card is in the default catalogue of HACS, which from Home Assistant 2026.11 
 A card with a `weather_entity` and nothing else to read works. The overview, the slots, the days and the charts all take their figures from it: temperature, feels-like, humidity, pressure, wind and gusts, visibility, UV index, cloud cover, today's high and low, and today's chance of rain and rain amount from its attributes and forecast, the dew point for the comfort word (with the comfort option on), the condition icon from its state, and the days from its forecast. What a provider does not give shows as `---`, and the feels-like line is left out.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/weather-entity-only.png" alt="A card with nothing but a weather entity" width="400">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/weather-entity-only.webp" alt="A card with nothing but a weather entity" width="400">
 </p>
 
-Add sensors and they are your choice, one group at a time. Set any one of the measurement settings (`entity_temperature`, `entity_humidity` and the rest, listed on the `weather_entity` row of the YAML reference) and none of the others is filled in for you; the same goes for the six per-day settings (`entity_forecast_icon_1` and its siblings). So a weather station beside a forecast stays exactly what you made it. None of this is written to your configuration.
+Add sensors one at a time if you like. Each measurement setting you set (`entity_temperature`, `entity_humidity` and the rest, listed on the `weather_entity` row of the YAML reference) reads your sensor, and each one you leave empty still reads the weather entity, so a barometer beside a forecast changes the pressure and nothing else. The six per-day settings (`entity_forecast_icon_1` and its siblings) go as a group: set any one of them and the card fills in none of the others. None of this is written to your configuration.
 
 No weather entity yet? [Met.no](https://www.home-assistant.io/integrations/met/) is built into Home Assistant and gives one for your home, with daily and hourly forecasts:
 
@@ -91,22 +98,27 @@ The two cards register under different names, so you can try this one beside the
 
 ---
 
-## What's new in 2.6.0
+## What's new in 2.7.0
 
-- **One weather entity is enough** for a whole card, and the card offers itself under *Add to dashboard → By entity*.
-- **Warnings that name two hazards show both**, the lightning row gives the distance and the direction, and an entity that is missing no longer hides the card.
-- **The hourly strip** shows the chance of rain and a moon at night, and a twice-daily forecast (the National Weather Service) fills the strip and the charts.
-- **Sager has a sky at night**, and a sky that is wholly covered is drawn as one.
-- **The lists of the editor** offer only what each field can read.
-- **The Meteocons icons** sit level with the temperature, and the labels of the chart follow the light or dark mode of Home Assistant.
-- And many fixes: see the **[full changelog](https://github.com/rudizl/platinum-weather-card-plus-charts/blob/master/CHANGELOG.md)**, every version since 2.0.0, by what was added, what changed and what was fixed.
+2.7.0 is in beta. It is everything of 2.6.0, and:
+
+- **Weather effects**: behind the top of the card, or the whole of it, clouds drift with the wind, rain and snow fall, stars come out on a clear night, fog rolls in and a storm flashes. They follow the icon the card settles on, after the rain gauge and the pyranometer have had their say. Off unless you turn them on, and still when your device asks for less motion.
+- **The `photoreal` icon pack**: twenty-five pictures, bundled with the card, with skies drawn for the cloud cover that a pyranometer measures.
+- **Soft warnings**, the new default: the row is a stripe in the colour of the level that fades out, and a storm far away is a small pill instead of a row. The classic flat bar is still there.
+- Every version since 2.0.0, by what was added, what changed and what was fixed, is in the **[full changelog](https://github.com/rudizl/platinum-weather-card-plus-charts/blob/master/CHANGELOG.md)**.
+
+The editor shows what is new at its top, with a *Try it* button for each:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-whats-new.webp" alt="The New in 2.7 note at the top of the editor" width="560">
+</p>
 
 ---
 
 # Sections
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-sections.png" alt="The section list in the editor" width="720">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-sections.webp" alt="The section list in the editor" width="720">
 </p>
 
 - **Warnings** — weather alerts from a MeteoAlarm-compatible sensor
@@ -117,9 +129,9 @@ The two cards register under different names, so you can try this one beside the
 - **Hourly Forecast** — a column per hour, as a tab beside the days or on its own
 - **Charts** — temperature lines and precipitation bars
 
-Each row has a switch to hide the section entirely and arrows to reorder it. The pencil opens the entities the section reads from; the second icon, where present, opens its display options. **Hourly Forecast** is the exception: it is a view of the daily forecast rather than a section, so it has a switch and one settings button, holding both its entity and its options, and no arrows.
+Each row has a switch to hide the section entirely, arrows to reorder it, and a pencil for its page: where the section takes its data from. The pencil of **Warnings** opens the page of the warnings, below. **Hourly forecast** is the exception among the rows: it is a view of the daily forecast rather than a section, so it has a switch and its pencil, and no arrows.
 
-**Global Options** at the top is not a section of the card; it holds the settings that several sections draw on, such as the locale, the icon pack and the station sensors.
+Each row has a hint under its title of what is in it, so that you know which to open; a section that is switched off is dimmed, and each topic has its icon on a tile of its own colour. The icon pack, the weather effects and the style of the warnings are chosen by pressing a picture of each. Under the sections, **Settings by topic** holds everything else, on five pages: **Appearance**, **Warnings**, **Sky and rain from sensors**, **Local forecast** and **Card and language** (see [Settings by topic](#settings-by-topic)). **Interactions**, at the bottom, holds what a tap, a hold and a double tap on the card do.
 
 ## Overview Section
 
@@ -127,10 +139,10 @@ Four layout options are available:
 
 | Layout | Preview |
 |--------|---------| 
-| **Complete** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-complete.png" alt="The overview, complete" width="456"> |
-| **Observations** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-observations.png" alt="The overview, observations" width="456"> |
-| **Forecast** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-forecast.png" alt="The overview, forecast" width="456"> |
-| **Title Only** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-title-only.png" alt="The overview, title only" width="456"> |
+| **Complete** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-complete.webp" alt="The overview, complete" width="456"> |
+| **Observations** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-observations.webp" alt="The overview, observations" width="456"> |
+| **Forecast** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-forecast.webp" alt="The overview, forecast" width="456"> |
+| **Title Only** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-title-only.webp" alt="The overview, title only" width="456"> |
 
 <details>
 <summary>Overview Section: options in the editor (15)</summary>
@@ -165,18 +177,18 @@ Tapping a slot value (humidity, pressure, wind, ...) — or the big current temp
 
 The card can compute a short local forecast entirely from your own weather station — no internet, no forecast provider. It implements the classic **Zambretti forecaster** (Negretti & Zambra, 1915), which reads barometric pressure, its trend, wind direction and season. It is reported to be right around 90% of the time for the next 12 hours — but that figure comes from the frontal weather it was designed for, and there are conditions it cannot see at all (see *What it can and cannot do* below).
 
-Enable it in the editor: **Overview Section → Options → Local forecast (Zambretti)**. When enabled, the computed forecast text replaces the `entity_summary` text in the overview section, localized to the card's configured language (one of 26 phrases, e.g. *"Fine weather"*, *"Unsettled, rain later"*, *"Stormy, much rain"*).
+Enable it in the editor: **Local forecast → Local forecast**. When enabled, the computed forecast text replaces the `entity_summary` text in the overview section, localized to the card's configured language (one of 26 phrases, e.g. *"Fine weather"*, *"Unsettled, rain later"*, *"Stormy, much rain"*).
 
-A **Verbose forecast text** toggle expands the short phrase into a full sentence with a pressure-tendency clause, e.g. *"Unsettled weather, with rain expected later. The pressure is falling."*
+A **Verbose forecast text** toggle expands the short phrase into a full sentence with a pressure-tendency clause, e.g. *"Unsettled weather, with rain expected later. The pressure is falling."* The forecast stays in the large type of the overview; what follows it, the pressure here and the sky, the wind and the temperature with Sager, is a smaller line under it.
 
 | Short | Verbose |
 |-------|---------|
-| <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-options-zambretti.png" alt="Editor options and short forecast" width="480"> | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/local-forecast-zambretti.png" alt="Verbose forecast" width="380"> |
+| <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-options-zambretti.webp" alt="Editor options and short forecast" width="480"> | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/local-forecast-zambretti.webp" alt="Verbose forecast" width="380"> |
 
 Inputs used:
 
 - `entity_pressure` — **required.** Sea-level (relative) pressure preferred. Units are auto-converted from the sensor's `unit_of_measurement` (hPa/mbar, inHg, mmHg, kPa, psi, Pa).
-- `entity_pressure_trend` — strongly recommended. A numeric derivative sensor in hPa/h gives the best result (±0.1 hPa/h is the rising/falling threshold); text states `rising`/`steady`/`falling` also work.
+- `entity_pressure_trend` — strongly recommended. A numeric derivative sensor in hPa/h gives the best result (±0.1 hPa/h is the rising/falling threshold); text states `rising`/`steady`/`falling` also work, and so do `rising_quickly` and `falling_quickly`. Words count as ±0.4 hPa/h for a rise or a fall and ±1.0 for a quick one, for Zambretti and for Sager alike: the middle of the WMO classes for the change over three hours (0.5 to 2.0 hPa, and 2.0 and more).
 - `entity_wind_bearing` — optional, refines the forecast (degrees or compass text).
 - **Station altitude** — only set this if your pressure sensor reports *absolute* (station) pressure; the card then applies the barometric sea-level correction using the current temperature. Leave empty for relative/sea-level sensors.
 
@@ -240,6 +252,10 @@ Every one of them is reachable, which the tests assert — a phrase translated i
 </details>
 
 In verbose mode a wind clause and a temperature clause follow, but only when they have something to say: *no important change* is Sager's commonest outcome for both, and a line spent reporting that nothing is happening is a line wasted. Several of his forecasts already carry the temperature in their own wording, and the clause is suppressed for those rather than repeating it.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/local-forecast-sager.webp" alt="A verbose Sager forecast: the forecast, and the sky, the wind and the temperature on a smaller line" width="380">
+</p>
 
 The quadrants mirror south of the equator, since the circulation does — but east stays east, because ahead of a depression the air arrives from the east in both hemispheres.
 
@@ -335,17 +351,17 @@ Where several entities feed it, **Separate sources** puts each on its own line r
 Each column holds up to eight slots, chosen from the list below and configured here:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/slots-section-highlighted.png" alt="Slot configuration in the editor" width="720">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/slots-section-highlighted.webp" alt="Slot configuration in the editor" width="720">
 </p>
 
 Up to 8 rows of data in 2 columns. The required entities update dynamically based on which slots are selected.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/slots-section.png" alt="The overview and the slots of a card" width="400">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/slots-section.webp" alt="The overview and the slots of a card" width="400">
 </p>
 
 <details>
-<summary>All slot values (30)</summary>
+<summary>All slot values (32)</summary>
 
 | Slot Value | Description | Example |
 | ---------- | ----------- | ------- |
@@ -363,18 +379,20 @@ Up to 8 rows of data in 2 columns. The required entities update dynamically base
 | `forecast_min` | Today's forecast minimum | Forecast Min 1°C |
 | `temp_next` | Next min or max | Overnight Min 4°C |
 | `temp_following` | Following min or max | Tomorrow's Max 20°C |
-| `temp_maximums` | Observed and forecast max | Obs Max 15°C (Fore 19°C) |
-| `temp_minimums` | Observed and forecast min | Obs Min 13°C (Fore 1°C) |
+| `temp_maximums` | Observed and forecast max | Max 15°C (19°) |
+| `temp_minimums` | Observed and forecast min | Min 13°C (1°) |
 | `sun_next` | Next sunrise or sunset | 7:10pm |
 | `sun_following` | Following sunrise or sunset | Mon 6:35am |
-| `moon` | Moon phase with dynamic icon and translated name | Растяща луна |
+| `moon` | Moon phase with dynamic icon and translated name | Waxing crescent |
 | `cloud_cover` | Cloud cover measured from a pyranometer, daylight only | Cloud 24% |
 | `pop` | Chance of rain | 10% |
 | `popforecast` | Rainfall forecast | 10% - 3 to 6mm |
 | `possible_today` | Forecast rain today | Forecast 15-25mm |
 | `possible_tomorrow` | Forecast rain tomorrow | Fore Tom 5-10mm |
 | `uv_summary` | UV forecast, as the provider words it | UV High |
-| `uv_index` | Measured UV index, coloured by the WHO exposure bands | UV 7 |
+| `uv_index` | Measured UV index, the number coloured by the WHO exposure bands | UV 7 |
+| `pm25` | Fine particulates from `entity_pm25`, in µg/m³, the number coloured by the European Air Quality Index | PM2.5 5 µg/m³ |
+| `pm10` | Coarse particulates from `entity_pm10`, in µg/m³, the number coloured by the European Air Quality Index | PM10 7 µg/m³ |
 | `fire_danger` | Fire danger | Moderate |
 | `custom1`–`custom4` | Custom entity with icon and unit | |
 | `empty` | Blank slot (preserves space) | |
@@ -382,10 +400,20 @@ Up to 8 rows of data in 2 columns. The required entities update dynamically base
 
 </details>
 
+`temp_maximums` and `temp_minimums` put the observed figure first and the forecast in brackets:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/slots-temp-max-min.webp" alt="The temp_maximums and temp_minimums slots, with the forecast in brackets" width="400">
+</p>
+
 
 ### Pressure trend indicator
 
-If you point `entity_pressure_trend` at a trend sensor, the pressure slot shows a small colored arrow next to the value: ↗ green (rising), → gray (steady), ↘ red (falling). Accepted sensor values: numeric rate of change (± beyond 0.05 counts as rising/falling) or the text states `rising` / `steady` / `falling`.
+If you point `entity_pressure_trend` at a trend sensor, the pressure slot shows a small colored arrow next to the value: ↗ green (rising), → gray (steady), ↘ red (falling). Accepted sensor values: numeric rate of change (± beyond 0.05 counts as rising/falling) or the text states `rising` / `steady` / `falling`, with `rising_quickly` and `falling_quickly` drawn as rising and falling.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/pressure-trend-words.webp" alt="The pressure slot with its arrow for rising, steady and falling" width="340">
+</p>
 
 The easiest source is a **Derivative helper** (Settings → Devices & Services → Helpers → Create helper → Derivative):
 
@@ -407,20 +435,20 @@ sensor:
     round: 2
 ```
 
-Then select it in the editor: Slots Section → *Entity Pressure Trend* (the picker appears once a pressure entity is set).
+Then select it in the editor, on the page **Local forecast** (*Entity Pressure Trend*), or on the page of the slots once a pressure entity is set.
 
 ## Warnings Section
 
 The card shows the warnings that would otherwise need cards of their own: a severe-weather warning from your national weather service, and a storm that is coming. The section is there while there is something to show, and gone the rest of the time.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warnings-lightning.png" alt="A lightning row and a red warning for rain and wind above the overview" width="460">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warnings-lightning.webp" alt="A lightning row and a red warning for rain and wind above the overview" width="460">
 </p>
 
 **Severe-weather warnings.** Point **Warning entity** at a [MeteoAlarm](https://www.home-assistant.io/integrations/meteoalarm/) binary sensor, or at any integration exposing the same CAP attributes. The wording is the card's own, in the card's language, rather than the provider's: MeteoAlarm reports the hazard as numbered strings following the EUMETNET CAP profile (`awareness_type: "5; high-temperature"`, `awareness_level: "2; yellow; Moderate"`), and the card keys off those numbers, so a warning reads the same in each of its fifteen languages. The colour of the row follows the level, yellow, orange or red, and the time the warning ends follows, in the card's locale.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warning-levels.png" alt="Yellow, orange and red warnings" width="460">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warning-levels.webp" alt="Yellow, orange and red warnings" width="460">
 </p>
 
 <details>
@@ -448,9 +476,21 @@ The card shows the warnings that would otherwise need cards of their own: a seve
 
 When the title of a warning names a second hazard (`Heavy precipitation and strong wind!`, of the type rain), the row shows both, with an icon for each: see the note below.
 
+**Air quality.** Point **PM2.5 sensor** or **PM10 sensor** at a particulate sensor in µg/m³ (an Ecowitt or a Sensor.Community sensor, for instance) and add the `pm25` or `pm10` slot. The number is coloured by the bands of the European Air Quality Index as the EEA revised them in 2024: for PM2.5, good up to 5 µg/m³, fair to 15, moderate to 50, poor to 90, very poor to 140, extremely poor above; for PM10, 15, 45, 120, 195 and 270. When the mean of the last hour of readings of either is poor or worse, a row appears in the warnings, orange for poor and red beyond; one reading over the line, from a chimney or a gust, is not a warning. Cheap sensors read the droplets of fog as dust, so above 90% humidity (from the humidity entity) the row adds that it may be fog. A sensor in mg/m³ is turned into µg/m³. A sensor in another unit, such as the per-pollutant indices of WAQI, is shown as it comes, without a colour or a warning. `option_air_warning: false` turns the row off; `option_air_decimals: true` shows one decimal.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/air-quality.webp" alt="The PM2.5 and PM10 slots coloured by the European Air Quality Index, and the row for poor air" width="400">
+</p>
+
 **Lightning.** Point **Lightning distance entity** at a strike detector — [Blitzortung](https://github.com/mrk-its/homeassistant-blitzortung) is the usual one, and needs no hardware — and a storm within range gets a row of its own above any warning: `Thunderstorms 8 km NE`, with the direction when **Lightning azimuth entity** is set as well. The row is red within 15 km, orange to 30 km and yellow beyond, up to `option_lightning_max_distance` (50 km unless you set it); a storm further away is not shown. The distance is read in the unit of its entity, which Blitzortung takes from the unit system of Home Assistant: in miles the row is red within 9 mi, orange to 19 mi, and the range is written in miles too (31 mi unless you set it).
 
 [![Open your Home Assistant instance and show Blitzortung in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mrk-its&repository=homeassistant-blitzortung&category=integration)
+
+**Soft or classic.** The warning rows come in two styles, chosen in the editor under **Appearance** or by `option_warning_style`. The soft style, the default, takes the colour out of the background: the row is a stripe on the left, in the colour of the level, that fades out to the right, and the icon has the colour too. A storm far away is not given a row at all: beyond 30 km it is a small pill with the distance and the direction, which takes almost no room, and from 30 km in it is a bar, and from 15 km in a bolder one. The classic style is the flat bar of a fixed tint with a hard edge on its left, as the card had it before.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warning-styles.webp" alt="The soft style and the classic style side by side, with a storm far away shown as a pill in the soft one" width="820">
+</p>
 
 This is deliberately part of the warnings section rather than a slot. An approaching storm is a warning in the same sense a rain alert is, and the section already appears and vanishes on its own, where a slot would sit empty most of the time — six weeks of readings at the station this was built against recorded no strikes at all. **Show expiry time** appends when it lifts; without it the row states the hazard alone.
 
@@ -479,7 +519,7 @@ entity_warning: binary_sensor.meteoalarm_varna
 
 ### How the air feels
 
-Under the apparent temperature the card can show a single word — *dry*, *comfortable*, *muggy* — worked out from the dew point. Point **Dew point entity** at your sensor in the overview options and switch on **Show how the air feels**.
+Under the apparent temperature the card can show a single word — *dry*, *comfortable*, *muggy* — worked out from the dew point. Point **Dew point entity** at your sensor on the page of the overview and switch on **Show how the air feels**.
 
 Dew point rather than relative humidity, because relative humidity on its own says very little about comfort: 60% at 15°C is pleasant and 60% at 30°C is unbearable, since warm air holds far more water at the same percentage. Dew point is the actual moisture content, so its bands hold whatever the temperature is — a dew point of 21°C feels muggy at 24°C and at 35°C alike, because the moisture your sweat has to compete with is the same either way. That is why forecasters quote it and why it is the more useful number on a humid coast, where the temperature can look modest while the air does not.
 
@@ -501,7 +541,7 @@ The Fahrenheit boundaries are the original ones, this being an American scale wh
 
 If your station measures solar radiation, the card can work out the cloud cover from it. How much sunlight *would* arrive under a clear sky depends only on the sun's elevation, the day of year and your altitude — pure geometry, no external data — so the ratio between that and what the sensor actually reports is the cloud cover.
 
-Point **Solar radiation entity** in Global Options at your pyranometer (W/m²); a sun entity is needed too, since the calculation turns on the sun's elevation. The slot reads as a percentage by default; **Show oktas instead of percent** switches it to eighths of the sky, which is how observers and aviation reports state it. From there the measurement is available to two independent things: add the **Cloud cover** slot to show it as a reading, and switch on **Measurement corrects the icon** to let it correct the condition icon. Either without the other is fine.
+Point **Solar radiation entity**, on the page **Sky and rain from sensors**, at your pyranometer (W/m²); a sun entity is needed too, since the calculation turns on the sun's elevation. The slot reads as a percentage by default; **Show oktas instead of percent** switches it to eighths of the sky, which is how observers and aviation reports state it. From there the measurement is available to two independent things: add the **Cloud cover** slot to show it as a reading, and switch on **Measurement corrects the icon** to let it correct the condition icon. Either without the other is fine.
 
 Worth knowing about its limits:
 
@@ -514,7 +554,7 @@ If your station has a rain gauge, point **Rain rate entity** at it too (mm/h). A
 
 A weather entity that drops out for a moment, as some providers do at a fixed time every hour, keeps its last condition for ten seconds, so the icon does not flash.
 
-The measurement can also correct the condition icon, under **Measurement corrects the icon**. The icon then follows the ordinary cloud bands — clear below 25%, lightly cloudy to 50%, cloudy to 75%, overcast above — rather than the provider's guess.
+The measurement can also correct the condition icon, under **Measurement corrects the icon**. The icon then follows the ordinary cloud bands — clear below 25%, lightly cloudy to 50%, cloudy to 75%, overcast above — rather than the provider's guess. After dark, or with the sun under the cut-off of the pyranometer, the icon follows the **Cloud cover entity (night fallback)** if one is named; by day it does not, with or without a pyranometer, as the cloud slot does; for a plain sky only, since a forecast of cloud does not overrule a claim of rain, snow or a storm.
 
 Only the plain sky icons are normally touched: rain, snow and fog are things a provider knows about and the sensors cannot see, so those are left alone. There are two exceptions, and they are not the same.
 
@@ -543,14 +583,17 @@ The two are independent: the sun override only changes day to night and back, ne
 ## Icon Packs
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/icon-packs.png" alt="The default, Meteocons line and Meteocons fill packs" width="760">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/icon-packs.webp" alt="The same sky in the default, photoreal, Meteocons line and Meteocons fill packs" width="760">
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-icon-pack.png" alt="Choosing an icon pack" width="720">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-icon-pack.webp" alt="Choosing an icon pack" width="720">
 </p>
 
-The card supports multiple icon packs, selectable from the editor's **Global Options → Icon Pack** dropdown.
+The card supports multiple icon packs, selectable from the editor's **Appearance → Icon Pack** dropdown (in earlier versions it was under Global Options).
+
+<details>
+<summary>Icon packs (6)</summary>
 
 <details>
 <summary>Icon packs (6)</summary>
@@ -558,9 +601,9 @@ The card supports multiple icon packs, selectable from the editor's **Global Opt
 | Value | Description | Requirement |
 |---|---|---|
 | `default` | Built-in animated SVG icons (bundled with the card) | None |
+| `photoreal` | Photorealistic pictures: a real sun and moon, volumetric clouds, drops, snowflakes, hail, lightning (bundled with the card; the default for a new card) | None |
 | `meteocons-fill` | [Meteocons](https://github.com/basmilius/weather-icons) by Bas Milius — filled style | Internet (jsDelivr CDN) |
 | `meteocons-line` | [Meteocons](https://github.com/basmilius/weather-icons) by Bas Milius — line style | Internet (jsDelivr CDN) |
-| `wcc-2` | [ammap Weather Icons](https://www.amcharts.com/free-animated-svg-weather-icons/) — included in `rudizl/weather-chart-card` | Install `rudizl/weather-chart-card` via HACS |
 | `ha-official` | [Home Assistant's own weather icons](https://github.com/scinos/lovelace-weather-icons) — the card then matches the rest of your dashboard rather than introducing a second style | Internet (jsDelivr CDN) |
 | `custom` | Any icon set — set `icon_pack_path` with `{condition}` placeholder | User-provided |
 
@@ -576,22 +619,74 @@ For `custom`, set `icon_pack_path` to a path template such as `/local/my-icons/{
 |---|---|---|
 | [basmilius/weather-icons](https://github.com/basmilius/weather-icons) (Meteocons) | [Bas Milius](https://bas.dev) | [MIT](https://github.com/basmilius/weather-icons/blob/master/LICENSE) |
 | [scinos/lovelace-weather-icons](https://github.com/scinos/lovelace-weather-icons) (Home Assistant's official icons, `ha-official`) | [scinos](https://github.com/scinos) | [MIT](https://github.com/scinos/lovelace-weather-icons/blob/main/LICENSE) |
-| [amCharts Weather Icons](https://www.amcharts.com/free-animated-svg-weather-icons/) (via `rudizl/weather-chart-card`, `wcc-2`) | amCharts / ammap.com | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — free including commercial use, attribution required |
+| [amCharts Weather Icons](https://www.amcharts.com/free-animated-svg-weather-icons/) (the `default` pack) | amCharts / ammap.com | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — free including commercial use, attribution required |
+| `photoreal` (bundled with the card) | the card's author, generated with Google's Gemini | [MIT](https://github.com/rudizl/platinum-weather-card-plus-charts/blob/master/LICENSE), like the rest of the card |
 
 > **Note:** The card's **default built-in icons** are also based on amCharts weather icons, extended by [@makin-things](https://github.com/Makin-Things/weather-icons).
+
+**Where the built-in icons are.** The default icons (animated and static) and the photoreal pictures come with the card as three files of their own beside it, `icons-animated.js`, `icons-static.js` and `icons-photoreal.js`, and a card loads only the one it shows. Until 2.7 each picture was a file of its own (136 in a release); if you pointed another card or a custom pack at one of those files, such as `/hacsfiles/platinum-weather-card-plus-charts/a-clear-day.svg`, it is not there any more: keep a copy of the pictures you use in `/local` and point at that. If a pack's file does not load, the card says so in a row at the top and tries again every half minute, rather than show no icons.
+
+**The `photoreal` pack.** The twenty-five pictures were generated with Google's Gemini by the card's author and cut out of their backgrounds by hand (the sun is drawn, not generated; a tropical storm, dust, the unknown name, the warning triangle and the question mark are made of the others and drawn; and the pictures of 25 to 55 per cent and of broken clouds are the pack's own sun and moon, with its stars, and streaks of cloud that Gemini drew across them, cut out of a green background); they are WebPs of 384 pixels with a transparent background, shipped with the card in one file of their own, which a card loads only when it shows this pack (0.6 MB; they were PNGs of 2.3 MB until 2.7). The sun and the moon are single pictures, and the pictures of a sky with clouds are made of them and the set's cloud. The levels of the sky and of the rain look different: clear, a thin streak of cloud across the sun, partly cloudy (a sun with a cloud, for what a provider calls partly cloudy and for a forecast of it), broken clouds (a sun or a moon with two torn streaks of cloud in front, for a sky that the sensors measure at 55 to 85 per cent, with `option_cloud_overrides_icon`), a sun nearly hidden, and then plain cloud; a light rain, a rain and a pouring. The strange conditions have a picture each, and only one of them is alarming: *exceptional* (and a tornado or a hurricane) is a dark storm with lightning and a warning triangle, a tropical storm is heavy rain with wind, dust is a warm haze, and a name that the card does not know at all is a cloud with a question mark. The vortex that stood for all of them, and for any name that was new, is gone. (The `custom` pack asks for fifteen names only, and keeps them; for it a name that is not known is the plain cloud.) They are under the MIT licence, like the rest of the card's code. They do not change colour with the theme, and the white ones (hail, snowflakes) are easy to lose on a white card.
+
+## Weather effects
+
+
+A card added from the picker starts with the light effects over the overview, the `photoreal` pictures, the warnings on top and, when the provider has an hourly forecast, the hours beside the days. A card you already have keeps what it has. The effects are CSS animations of movement and transparency, which the browser hands to the graphics chip: measured on a phone-sized page with the processor slowed four times, the page's main thread stayed busy 0.1% of the time at 60 frames a second, light or full. Nothing moves if the device is set to reduce motion.
+```yaml
+option_effects: subtle    # off, subtle or full
+option_effects_area: overview    # overview or card
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/effects-grid.webp" alt="The full effects behind a clear day, cloud, rain, a blizzard, a thunderstorm and a clear night" width="820">
+</p>
+
+`option_effects_area: overview` keeps the weather behind the top of the card, and `card` spreads it over the whole card. The dashed outline on the left is drawn for this picture only, to show where the effects stop:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/effects-area.webp" alt="Snow behind the overview only, and behind the whole card" width="820">
+</p>
+
+Behind the top part of the card, or the whole of it, the weather moves: clouds drift across at the speed of the wind, rain falls and slants with it, snow sways, stars come out on a clear night, fog rolls in and a storm flashes. It is off unless you ask for it. You can set it in the editor, under **Appearance**, next to the icon pack, or in YAML.
+
+- **It draws a good deal of weather,** much of it worked out from what the card measures, since Home Assistant has no state for it. A reading that is not there simply leaves its effect out.
+
+  | The weather | What you see | Worked out from |
+  | --- | --- | --- |
+  | Clear sky | a glow by day, stars at night | the icon |
+  | Clouds | one to three, drifting at the pace of the wind | the icon, the pyranometer, the wind |
+  | Rain | falling in three strengths, slanting with the wind as far as 45° | the icon, the rain gauge, the wind |
+  | Freezing rain | icy streaks | rain, and a temperature of 0 °C or below |
+  | Snow, sleet | flakes that sway; snow with rain in it | the icon |
+  | **Blizzard** | snow flying nearly sideways, faster and thicker, and a whiteout | snow, and a wind of force 6 or more (and how far one can see) |
+  | Hail | white pellets | the icon |
+  | Storm | a dark sky, and flashes | the icon, and a lightning detector |
+  | Fog, haze | a bank of fog, as thick as one can see | the icon, and the visibility |
+  | Dust | a sand-coloured fog | the icon |
+  | Frost | glints | a clear sky at 0 °C or below |
+  | Heat | a warm shimmer | a clear day of 33 °C or more |
+  | **Golden hour** | a warm band, rose in the morning, gold in the evening | the sun between 4° under and 8° over the horizon |
+  | **Rainbow** | a faint arc that fades | the rain gauge quiet for 15 to 40 minutes, with the sun out and between 3° and 42° |
+
+  They need the settings they read: the temperature, the visibility, the sun entity, the rain rate, the lightning distance.
+- **It follows the icon.** The effect is chosen from the same name the card has settled on for its icon, after the rain gauge and the pyranometer have corrected the provider. If your gauge reads 0.0, there is no rain behind a cloud, whatever the provider says; if the gauge reads rain and the provider missed it, it rains. The harder the gauge says it rains, the harder it falls.
+- **It is light.** Nothing runs in JavaScript for each frame: every movement is a CSS animation of position or opacity, which the browser hands to the graphics card, and the pictures are small tiles drawn in the stylesheet. `subtle` has fewer clouds and one layer of rain and no flash of lightning; `full` has all of it.
+- **It is still when you ask for less motion.** Where the device is set to reduce motion, the sky is drawn but nothing in it moves.
+- **It stays out of the way.** It is hidden from screen readers, does not take clicks, and sits behind the text.
+- **Lightning flashes follow the detector.** If you have a **Lightning distance entity** and a storm is within range, the sky flashes, under any sky and in both settings: a faint flicker now and then for a storm 45 km away, brighter and more often as it comes closer. It is the same storm, and the same range, as in the warning row. A storm that only the provider reports flashes in the full setting.
 
 ## Daily Forecast Section
 
 Hovering a column shows the full forecast for that day, including the precipitation amount:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/tooltip-forecast.png" alt="Forecast tooltip on hover" width="420">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/tooltip-forecast.webp" alt="Forecast tooltip on hover" width="420">
 </p>
 
 Two layout options: **Horizontal** (default, up to 5 days) and **Vertical** (up to 7 days).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/daily-forecast-vertical.png" alt="The daily forecast in the vertical layout" width="400">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/daily-forecast-vertical.webp" alt="The daily forecast in the vertical layout" width="400">
 </p>
 
 **Where the days come from.** Either a weather entity or per-day sensors:
@@ -628,7 +723,7 @@ Hovering over any forecast day column shows a tooltip with date, weather descrip
 
 With **Show date next to day** enabled, the date follows the day name and the label shrinks to fit:
 
-<img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/daily-forecast-dates.png" alt="Daily forecast with dates" width="456">
+<img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/daily-forecast-dates.webp" alt="Daily forecast with dates" width="456">
 
 ## Hourly Forecast Section
 
@@ -658,7 +753,7 @@ Both off shows nothing, which is what it ought to do. The Hourly forecast switch
 Opened with the settings button on the **Hourly forecast** row:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-hourly.png" alt="The Hourly forecast settings in the editor" width="720">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-hourly.webp" alt="The Hourly forecast settings in the editor" width="720">
 </p>
 
 <details>
@@ -681,7 +776,7 @@ Opened with the settings button on the **Hourly forecast** row:
 ### What it shows
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-hourly.png" alt="The card with the Daily and Hourly tabs, Hourly open" width="400">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-hourly.webp" alt="The card with the Daily and Hourly tabs, Hourly open" width="400">
 </p>
 
 A column per hour — time in the card's locale, icon, temperature — starting at the hour in progress. Temperatures follow the same decimals setting as the overview (`option_today_temperature_decimals`). The columns scroll sideways, each keeping a minimum width, so the span stays readable rather than being squeezed across a phone.
@@ -720,21 +815,27 @@ The chart is drawn from the weather entity's daily forecast, the same subscripti
 
 Hovering over any chart column shows the same tooltip as hovering over the corresponding forecast column.
 
+`option_chart_height` sets the height of the chart, 75 px by default:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/chart-height.webp" alt="The chart at 75 px and at 200 px" width="400">
+</p>
+
 ### Forecast columns and the Charts section
 
 When the **Charts section is disabled**, max/min temperature and precipitation are shown as text directly in each forecast column:
 
-<img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/forecast-columns-no-charts.png" alt="Forecast columns without charts" width="456">
+<img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/forecast-columns-no-charts.webp" alt="Forecast columns without charts" width="456">
 
 When the **Charts section is enabled**, the same data is rendered visually as temperature lines (max in orange, min in blue) and precipitation bars in the chart strip below the forecast. The text values are automatically hidden to avoid duplication — the chart already tells the full story.
 
-<img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/daily-forecast-dates.png" alt="Forecast columns with charts" width="456">
+<img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/daily-forecast-dates.webp" alt="Forecast columns with charts" width="456">
 
 The same five days either way. The whole card in each mode:
 
 | Without charts | With charts |
 |----------------|-------------|
-| ![Card without charts](https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/classic-weather-forecast.png) | ![Card with charts](https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/platinum-weather-card.png) |
+| ![Card without charts](https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/classic-weather-forecast.webp) | ![Card with charts](https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-daily.webp) |
 
 The two charts are independent, and each hides only its own row:
 
@@ -748,27 +849,33 @@ So a card with the precipitation chart on and the temperature chart off shows th
 The boxes of the values on the chart follow the mode of Home Assistant, so the card reads as well in a light theme as in a dark one:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-light-theme.png" alt="The card in the light theme of Home Assistant" width="400">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/card-light-theme.webp" alt="The card in the light theme of Home Assistant" width="400">
 </p>
 
-## Global Options
+## Settings by topic
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/global-options.png" alt="Global options in the editor" width="720">
-</p>
+What is not about where a section takes its data from is on five pages, under **Settings by topic** on the first screen of the editor:
+
+- **Appearance:** the icons, the weather effects, the layout of the overview, the numbers (the decimals), and how the readings look.
+- **Warnings:** the warning entity, the lightning detector and its range, the expiry, the style of the rows, and the colour of the fire danger. The two switches for the colour wait, greyed, until a fire danger entity is chosen, since without one there is nothing to colour.
+- **Sky and rain from sensors:** the pyranometer, the cloud cover at night and the rain gauge, which the icon, the cloud slot, the weather effects and Sager all read.
+- **Local forecast:** Zambretti or Sager, the barometer and its trend, the altitude, and the wind six hours ago.
+- **Card and language:** the titles, the time format and the language, and whether the lists offer every entity.
+
+The settings keep their keys. A configuration written for 2.6, in the editor or in YAML, works as it is: only where the editor shows a setting has changed.
 
 The lists of the pickers offer what each field can read: the solar radiation field offers the sensors in W/m², the temperatures the temperature sensors, and so on. **Offer every entity in the lists** turns that off.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-picker-narrowed.png" alt="The list of the solar radiation field offers only the two sensors that fit" width="720">
+  <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-picker-narrowed.webp" alt="The list of the solar radiation field offers only the two sensors that fit" width="720">
 </p>
 
 <details>
-<summary>Global Options: options in the editor (8)</summary>
+<summary>Settings by topic: options in the editor (8)</summary>
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| Icon Pack | String | `default`, `meteocons-fill`, `meteocons-line`, `ha-official`, `wcc-2`, or `custom` |
+| Icon Pack | String | `default`, `photoreal`, `meteocons-fill`, `meteocons-line`, `ha-official`, or `custom` |
 | Icon Pack Path | String | Path template for `custom` icon pack (e.g. `/local/icons/{condition}.svg`) |
 | Show Static Icons | Boolean | Disable animated icons |
 | Time Format | String | `system` (follows [Settings → Profile](https://my.home-assistant.io/redirect/profile/) in HA), `12hour`, or `24hour` |
@@ -788,7 +895,7 @@ Almost all settings can be configured in the GUI editor. The YAML reference belo
 ## Global Settings
 
 <details>
-<summary>Global Settings: YAML keys (14)</summary>
+<summary>Global Settings: YAML keys (17)</summary>
 
 | Variable | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
@@ -804,16 +911,19 @@ Almost all settings can be configured in the GUI editor. The YAML reference belo
 | `hold_action` | Action | none | Action on hold |
 | `double_tap_action` | Action | none | Action on double-tap |
 | `option_static_icons` | Boolean | `false` | Use non-animated icons |
-| `icon_pack` | String | `default` | Icon pack: `default`, `meteocons-fill`, `meteocons-line`, `ha-official`, `wcc-2`, `custom` |
+| `icon_pack` | String | `default` | Icon pack: `default`, `photoreal`, `meteocons-fill`, `meteocons-line`, `ha-official`, `custom` |
+| `option_effects` | String | `off` (`subtle` for a new card) | The weather behind the card: `off`, `subtle` or `full`. Clouds drift with the wind, rain and snow fall, stars come out at night, fog rolls in and a storm flashes. It is drawn from the icon the card has settled on; a rain gauge that reads nothing draws no rain, whatever the icon says, and a detector whose last strike is more than half an hour old does not flash. The wind is read from the wind speed in its unit, a weather entity's included. Set in the editor, under Appearance |
+| `option_warning_style` | String | `soft` | The style of the warning rows: `soft` (a stripe that fades out, a small pill for a storm far away) or `classic` (the flat tinted bar) |
+| `option_effects_area` | String | `overview` | Where it is drawn: behind the top part of the card (`overview`) or behind the whole card (`card`) |
 | `icon_pack_path` | String | — | Path template for custom icon pack |
 
 </details>
 
 ## Actions
 
-The card supports all standard [HA actions](https://www.home-assistant.io/dashboards/actions/), configurable from **Global Options → Actions** in the editor:
+The card supports all standard [HA actions](https://www.home-assistant.io/dashboards/actions/), configurable from **Interactions**, at the bottom of the first screen of the editor:
 
-<img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-actions.png" alt="Editor actions" width="506">
+<img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/editor-actions.webp" alt="Editor actions" width="506">
 
 Some YAML examples:
 
@@ -890,7 +1000,7 @@ double_tap_action:
 ## Slots Section
 
 <details>
-<summary>Slots Section: YAML keys (60)</summary>
+<summary>Slots Section: YAML keys (64)</summary>
 
 | Variable | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
@@ -938,11 +1048,15 @@ double_tap_action:
 | `option_sun_overrides_icon` | Boolean | `true` | Force the day/night variant of the current condition icon from the sun entity's state (its elevation as a fallback), overriding the provider |
 | `option_moon_icon_only` | Boolean | `false` | Show only the moon phase icon, without the text |
 | `entity_solar_radiation` | String | none | Pyranometer in W/m², for the cloud cover slot |
-| `entity_cloud_cover` | String | none | Provider cloud cover, used at night when the pyranometer cannot help: by the cloud cover slot and by the Sager forecast. A sensor in per cent, or a weather entity that gives `cloud_coverage` (met.no does) |
+| `entity_cloud_cover` | String | none | Provider cloud cover, used at night when the pyranometer cannot help: by the cloud cover slot, by the Sager forecast, and by the icon when **Measurement corrects the icon** is on. A sensor in per cent, or a weather entity that gives `cloud_coverage` (met.no does); the picker offers only those: a weather entity that gives a cloud cover, and the sensors in per cent that are named for a sky (cloud, overcast, sky, облачност, bewölkung...), or every sensor in per cent when the house has none; anything else can be typed in |
 | `entity_rain_rate` | String | none | Rain gauge in mm/h — measured rain overrides a provider reporting clear sky, and drives the rain rate slot. Intensity follows the standard bands: light below 2.5 mm/h, moderate to 10, heavy to 50, violent above |
 | `entity_dew_point` | String | none | Dew point sensor, for the comfort line under the apparent temperature |
 | `option_show_comfort` | Boolean | `false` | Show how the air feels, in a word |
 | `entity_uv_index` | String | none | UV index sensor for the UV index slot |
+| `entity_pm25` | String | none | PM2.5 sensor in µg/m³, for the `pm25` slot and the air quality warning |
+| `entity_pm10` | String | none | PM10 sensor in µg/m³, for the `pm10` slot and the air quality warning |
+| `option_air_warning` | Boolean | `true` | A row in the warnings when PM2.5 or PM10 is poor or worse |
+| `option_air_decimals` | Boolean | `false` | One decimal for PM2.5 and PM10 |
 | `option_cloud_cover_oktas` | Boolean | `false` | Show oktas instead of a percentage |
 | `option_cloud_overrides_icon` | Boolean | `false` | Let the measured cloud cover and rain rate correct the condition icon |
 | `option_slot_tap_more_info` | Boolean | `true` | Tap on a slot value opens the more-info history dialog |
@@ -968,7 +1082,7 @@ A slot that you did not choose, and that has nothing to read, is not drawn, and 
 
 | Variable | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
-| `weather_entity` | String | — | Main weather entity. On its own it is enough: unless you set any of the six `entity_*_1` keys, they are this entity, and unless you set any of `entity_forecast_icon`, `entity_temperature`, `entity_apparent_temp`, `entity_humidity`, `entity_pressure`, `entity_visibility`, `entity_wind_bearing`, `entity_wind_speed`, `entity_wind_gust`, `entity_uv_index`, `entity_dew_point`, `entity_forecast_min`, `entity_forecast_max`, `entity_pop` or `entity_pos` to an entity other than this one, those are too, and so is `entity_cloud_cover` |
+| `weather_entity` | String | — | Main weather entity. On its own it is enough: unless you set any of the six `entity_*_1` keys, they are this entity, and each of `entity_forecast_icon`, `entity_temperature`, `entity_apparent_temp`, `entity_humidity`, `entity_pressure`, `entity_visibility`, `entity_wind_bearing`, `entity_wind_speed`, `entity_wind_gust`, `entity_uv_index`, `entity_dew_point`, `entity_forecast_min`, `entity_forecast_max`, `entity_pop` and `entity_pos` that you leave empty is this entity too. So is `entity_cloud_cover`, unless one of those is set to another entity |
 | `forecast_type` | String | `daily` | `daily` or `twice_daily`. An existing `hourly` is read as `daily`: the strip needs one entry for each day |
 | `daily_forecast_layout` | String | `horizontal` | `horizontal` or `vertical` |
 | `daily_forecast_days` | Number | `5` | Days to show: 1–5 (horizontal), 1–7 (vertical) |
@@ -1018,13 +1132,14 @@ A slot that you did not choose, and that has nothing to read, is not drawn, and 
 ## Charts Section
 
 <details>
-<summary>Charts Section: YAML keys (2)</summary>
+<summary>Charts Section: YAML keys (4)</summary>
 
 | Variable | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
 | `option_show_temperature_chart` | Boolean | `false` | Show max/min temperature lines. Hides the max/min text in the forecast columns while on |
 | `option_show_precipitation_chart` | Boolean | `false` | Show precipitation bars. Hides the millimetre text in the forecast columns while on |
-| `option_precip_chart_min` | Number | 10 mm (0.4 in) | The bars are drawn against at least this much rain, in the unit of the precipitation, so a little rain is a short bar; a wetter day still reaches the top. `0` scales to the wettest day of the period |
+| `option_precip_chart_min` | Number | 10 mm (1 cm, 0.4 in) | The bars are drawn against at least this much rain, in the unit of the precipitation, so a little rain is a short bar; a wetter day still reaches the top. `0` scales to the wettest day of the period |
+| `option_chart_height` | Number | `75` | The height of the chart in pixels, from 40 to 1000. The lines, the bars and the labels are placed to fit it, and the labels grow with it, from 8 px at 75 to 13 px at 250 and above |
 
 </details>
 
@@ -1033,3 +1148,7 @@ The chart uses the same `weather_entity` and `daily_forecast_days` settings as t
 [license-shield]: https://img.shields.io/github/license/rudizl/platinum-weather-card-plus-charts.svg?style=flat
 [releases-shield]: https://img.shields.io/github/v/release/rudizl/platinum-weather-card-plus-charts?style=flat
 [releases]: https://github.com/rudizl/platinum-weather-card-plus-charts/releases
+
+## Credits for the screenshots
+
+The screenshots use the background picture of the Frosted Glass Dark theme from [wessamlauf/homeassistant-frosted-glass-themes](https://github.com/wessamlauf/homeassistant-frosted-glass-themes) by [@wessamlauf](https://github.com/wessamlauf), under the [MIT licence](https://github.com/wessamlauf/homeassistant-frosted-glass-themes/blob/main/LICENSE). The weather pictures in them are the card's `photoreal` pack, which the card's author generated with Google's Gemini (see [Icon Packs](#icon-packs)).

@@ -13,7 +13,8 @@ import { join } from 'path';
 // every one of the 108 starts within a pixel of the sun, and in the card the top of the drawing is 0 to 2 px from the top of the
 // figures for every condition. The amounts below are those of that measurement, in the units of each icon.
 
-const DIST = join(__dirname, '..', 'dist');
+// in 2.7 the icons are in icons/ and the build puts them in the modules of the packs (#41)
+const DIR = (name: string) => join(__dirname, '..', 'icons', name.startsWith('a-') ? 'animated' : 'static');
 const RAISED: Record<number, string[]> = {
   1.5: ["a-cloudy", "s-cloudy"],
   2.1: ["a-cloudy-2-night"],
@@ -29,13 +30,13 @@ const RAISED: Record<number, string[]> = {
   16.0: ["a-fog", "a-haze", "s-fog", "s-haze"],
 };
 function svgTag(name: string) {
-  const s = readFileSync(join(DIST, name + '.svg'), 'utf8');
+  const s = readFileSync(join(DIR(name), name + '.svg'), 'utf8');
   const tag = /<svg\b[^>]*>/.exec(s)![0];
   const num = (a: string) => { const m = new RegExp(`\\b${a}="([\\d.]+)"`).exec(tag); return m ? Number(m[1]) : null; };
   const vb = /\bviewBox="([^"]+)"/.exec(tag)?.[1].split(/\s+/).map(Number) ?? null;
   return { w: num('width'), h: num('height'), vb };
 }
-const icons = readdirSync(DIST).filter((f) => /^[as]-.*\.svg$/.test(f)).map((f) => f.slice(0, -4));
+const icons = ['animated', 'static'].flatMap((d) => readdirSync(join(__dirname, '..', 'icons', d))).filter((f) => /^[as]-.*\.svg$/.test(f)).map((f) => f.slice(0, -4));
 
 describe('the icons of the default pack start where the sun does', () => {
   it('each icon that was lower is raised by its measured amount', () => {
