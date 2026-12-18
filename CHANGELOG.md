@@ -2,7 +2,7 @@
 
 All notable changes to Platinum Weather Card Plus Charts. The newest version is at the top. Each version lists what was **added**, what **changed** and what was **fixed**; the notes of every release, with the same text, are on the [releases page](https://github.com/rudizl/platinum-weather-card-plus-charts/releases).
 
-## 2.7.0 (unreleased)
+## 2.7.0 (2026-12-18)
 
 **In short:** the weather moves behind the card, a pack of photographic icons, and softer warnings. Everything of 2.6.0 is in it too.
 
