@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Development tool, not part of the build: npm run build never runs it. Kept for re-measuring the icons after a redraw.
 """Where the drawing of each built-in icon starts, as the card draws it (#40).
 
 Each icon is drawn as the big icon is, in a box of 140 by 120 with the picture contained and centred, on the background of a dark
@@ -7,9 +8,9 @@ the three channels). An animated icon is sampled over ten frames and its highest
 is not cut by a raise. The sun (clear-day) starts at 2.5 px; an icon that starts lower than that by more than a pixel is raised by a
 viewBox. Needs Python 3, Playwright with Chromium, and Pillow; not part of the build.
 
-    python3 scripts/measure-icon-tops.py s  icons/static   [OUT.json]   # the static icons, one frame each
-    python3 scripts/measure-icon-tops.py a1 icons/animated [OUT.json]   # the first half of the animated ones
-    python3 scripts/measure-icon-tops.py a2 icons/animated [OUT.json]   # the second half (each part fits in a few minutes)
+    python3 tools/measure-icon-tops.py s  icons/static   [OUT.json]   # the static icons, one frame each
+    python3 tools/measure-icon-tops.py a1 icons/animated [OUT.json]   # the first half of the animated ones
+    python3 tools/measure-icon-tops.py a2 icons/animated [OUT.json]   # the second half (each part fits in a few minutes)
 """
 import asyncio, json, os, io, re, sys
 from playwright.async_api import async_playwright
