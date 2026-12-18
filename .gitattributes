@@ -1,0 +1,3 @@
+# GitHub's language bar counts the card's source only: the built bundle and a test coverage report are generated.
+dist/** linguist-generated
+coverage/** linguist-generated
