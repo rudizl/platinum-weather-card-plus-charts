@@ -63,7 +63,6 @@ export function iconData(base: string, file: string, version: string, onLoad: ()
         failedAt[pack] = Date.now();
         if (!warned.has(pack)) {
           warned.add(pack);
-          // eslint-disable-next-line no-console
           console.warn(`platinum-weather-card: icons-${pack}.js did not load; trying again in ${RETRY_MS / 1000} s`, e);
         }
         throw e;

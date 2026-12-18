@@ -1,13 +1,13 @@
 /* eslint-disable no-var */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { LitElement, html, TemplateResult, css, PropertyValues, CSSResult, unsafeCSS } from 'lit';
-import { customElement, property, state } from 'lit/decorators';
+import { customElement, property, state } from 'lit/decorators.js';
 import { HomeAssistant, LovelaceCardEditor, getLovelace, debounce, hasAction, handleAction, fireEvent } from 'custom-card-helpers';
 import { stringComputeStateDisplay } from './compute_state_display';
 
 //tjl add ifDefined in support of tap action
-import { ifDefined } from "lit/directives/if-defined";
-import { unsafeHTML } from "lit/directives/unsafe-html";
+import { ifDefined } from "lit/directives/if-defined.js";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { effectPlan, effectsTemplate, effectsBackground, applyEffectRates, EFFECTS_CSS, EffectPlan, EffectsArea } from './effects';
 
 //tjl add HassFormatentity state formatting
@@ -5246,7 +5246,6 @@ export class PlatinumWeatherCard extends LitElement {
 
   private _showConfigWarning(warnings: string[]): TemplateResult {
     // const errorCard = <LovelaceCard>document.createElement('hui-error-card');
-    // eslint-disable-next-line no-console
     return html`
       <div class="config-warning" role="status">
         <ha-icon class="config-warning-icon" icon="mdi:alert-outline"></ha-icon>

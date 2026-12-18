@@ -32,7 +32,7 @@ export function packSource(pack, root = ROOT) {
   return `// ${pack} icons of Platinum Weather Card Plus Charts, made by scripts/build-icons.mjs from icons/${pack}/\nexport default ${JSON.stringify(buildPack(pack, root))};\n`;
 }
 
-// the packs into a folder: dist/ for a release, or another one for the dev server (see rollup.config.dev.js)
+// the packs into a folder: dist/ for a release, or another one for the dev server (see rollup.config.dev.mjs)
 export function writePacks(out = 'dist', root = ROOT) {
   mkdirSync(join(root, out), { recursive: true });
   for (const pack of PACKS) {

@@ -585,7 +585,6 @@ describe('the sensors can overrule a provider, in two different ways', () => {
       // A tipping bucket reads snow poorly and cannot see lightning at all.
       const claims = /const claimsRain = (\/[^/]+\/)/.exec(card);
       expect(claims, 'no rain-claim test').not.toBeNull();
-      // eslint-disable-next-line no-eval
       const re = eval(claims![1]) as RegExp;
       for (const wet of ['rainy-1-day', 'rainy-3', 'drizzle', 'pouring']) {
         expect(re.test(wet), `${wet} should be judged by the gauge`).toBe(true);
@@ -623,7 +622,6 @@ describe('plain overcast is correctable too', () => {
 
   function matches(name: string): boolean {
     expect(guard, 'plain-sky guard not found').not.toBeNull();
-    // eslint-disable-next-line no-eval
     return (eval(guard![2]) as RegExp).test(name);
   }
 
