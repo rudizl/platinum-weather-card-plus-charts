@@ -36,7 +36,7 @@ Based on the original Platinum Weather Card by [@makin-things](https://www.githu
 - **Warnings, without another card**: severe-weather warnings from MeteoAlarm or any feed with the same CAP attributes, in fifteen kinds, yellow, orange or red, with the time they end, in the card's language, and both hazards when one warning names two. And a row for **lightning** from Blitzortung (no hardware needed) or a strike detector, with its distance and direction.
 - **A forecast from your barometer**: Sager, which reads the wind and the sky as well, or Zambretti, short or in full.
 - **The sky from a pyranometer**: a measured cloud cover corrects the provider's icon by day.
-- **Icon packs**: the built-in animated set, Meteocons (line or fill), the icons of Home Assistant, or your own pictures.
+- **Icon packs**: the built-in animated set, the `photoreal` pictures (the default for a new card), Meteocons (line or fill), the icons of Home Assistant, or your own pictures.
 - **Fifteen languages**, light and dark themes, the sections view, *Add to dashboard → By entity*, and an editor whose lists offer only the sensors that fit each field.
 
 <p align="center">
@@ -70,7 +70,7 @@ The card is in the default catalogue of HACS, which from Home Assistant 2026.11 
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/add-by-entity.webp" alt="Add to dashboard, By entity: the card offered for a weather entity, in two forms" width="640">
 </p>
 
-**Betas.** On the card's page in the Marketplace, the ⋮ menu has **Include pre-releases**, after which the update offers the newest beta, and **Install another version**, to install a beta or to go back to the stable one. **Reinstall** downloads the installed version again. In HACS the same is ⋮ → **Redownload**, where you choose the version.
+**Betas.** On the card's page in the Marketplace (or HACS), open the ⋮ menu → **Redownload** and pick the version: the betas are in the list with the stable ones. The same way takes you back to the stable one.
 
 ### With just a weather entity
 
@@ -100,9 +100,9 @@ The two cards register under different names, so you can try this one beside the
 
 ## What's new in 2.7.0
 
-2.7.0 is in beta. It is everything of 2.6.0, and:
+2.7.0 is everything of 2.6.0, and:
 
-- **Weather effects**: behind the top of the card, or the whole of it, clouds drift with the wind, rain and snow fall, stars come out on a clear night, fog rolls in and a storm flashes. They follow the icon the card settles on, after the rain gauge and the pyranometer have had their say. Off unless you turn them on, and still when your device asks for less motion.
+- **Weather effects**: behind the top of the card, or the whole of it, clouds drift with the wind, rain and snow fall, stars come out on a clear night, fog rolls in and a storm flashes. They follow the icon the card settles on, after the rain gauge and the pyranometer have had their say. A new card starts with the light setting, `subtle`, and a card you already have stays as it was. Still when your device asks for less motion.
 - **The `photoreal` icon pack**: twenty-five pictures, bundled with the card, with skies drawn for the cloud cover that a pyranometer measures.
 - **Soft warnings**, the new default: the row is a stripe in the colour of the level that fades out, and a storm far away is a small pill instead of a row. The classic flat bar is still there.
 - Every version since 2.0.0, by what was added, what changed and what was fixed, is in the **[full changelog](https://github.com/rudizl/platinum-weather-card-plus-charts/blob/master/CHANGELOG.md)**.
@@ -145,25 +145,22 @@ Four layout options are available:
 | **Title Only** | <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/overview-section-title-only.webp" alt="The overview, title only" width="456"> |
 
 <details>
-<summary>Overview Section: options in the editor (15)</summary>
+<summary>Overview Section: options in the editor (10)</summary>
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| Card Title Text Line 1 | String | Optional title line 1 |
-| Card Title Text Line 2 | String | Optional title line 2 |
-| Entity Update Time | Entity | Entity providing the timestamp (RFC 3339 format) |
-| &nbsp;&nbsp;Use Attribute | Boolean | Use an attribute of the above entity for the timestamp |
+| Update time | Entity | Entity providing the timestamp (RFC 3339 format) |
+| &nbsp;&nbsp;Use attribute | Boolean | Use an attribute of the above entity for the timestamp |
 | &nbsp;&nbsp;Attribute | String | The attribute containing the timestamp |
-| Update Time Prefix | String | Text to prepend to the timestamp |
-| Entity Current Temperature | Entity | Current temperature |
-| Entity Apparent Temperature | Entity | Apparent / feels-like temperature |
-| Entity Forecast Icon | Entity | Entity whose state drives the condition icon |
-| Entity Forecast Summary | Entity | Entity whose state is shown as the condition text |
-| Show Temperature Decimals | Boolean | 1 decimal on current/apparent temperature |
-| Show Separator | Boolean | Separator line below the overview section |
-| Local forecast (Zambretti) | Boolean | Replace the summary text with a locally computed Zambretti forecast |
-| &nbsp;&nbsp;Verbose forecast text | Boolean | Full-sentence forecast with a pressure-tendency clause |
-| &nbsp;&nbsp;Station altitude (m) | Number | Only for absolute-pressure sensors — leave empty for relative/sea-level |
+| Update time prefix | String | Text to prepend to the timestamp |
+| Current temperature | Entity | Current temperature |
+| Apparent temperature | Entity | Apparent / feels-like temperature |
+| Forecast icon | Entity | Entity whose state drives the condition icon |
+| Forecast summary | Entity | Entity whose state is shown as the condition text |
+| Dew point entity | Entity | The dew point, for the word under the apparent temperature |
+| Show how the air feels | Boolean | A word under the apparent temperature, from the dew point: dry, comfortable, muggy |
+
+The card titles are on the **Card and language** page; the layout, the decimals and the separator under **Appearance**; Zambretti and Sager on the **Local forecast** page.
 
 </details>
 
@@ -277,7 +274,7 @@ The line between the two cases is worth stating plainly: **convection builds ove
 
 Cloud cover comes from the pyranometer if you have one configured, and rain from the gauge. The forecast holds on to a shower for ninety minutes after it stops, since a dry gap in the middle of a convective spell is not fine weather — on one evening here it rained at eight, stopped for two hours and resumed at eleven, and in the gap the forecast read *fair*. The rain rate slot is unaffected and still reports what the gauge says this minute. Without a pyranometer Sager still works, assuming partly cloudy — it simply loses the advantage that made it worth choosing.
 
-After dark a pyranometer says nothing, which is precisely when that advantage would go missing, so the forecast falls back to the last reading taken in daylight — for six hours. That reaches from dusk into the small hours, where a stale figure is still roughly true. Longer than that it stops being information: on one frontal night here the sky was last measured at 38% on the Saturday afternoon, and by the time rain arrived at six the next morning it had reached 84%, with the old figure still being reported throughout. The cloud cover **slot** is unaffected and still shows `---` at night, since it reports a measurement rather than a forecast input.
+After dark a pyranometer says nothing, which is precisely when that advantage would go missing, so the forecast falls back to the last reading taken in daylight — for six hours. That reaches from dusk into the small hours, where a stale figure is still roughly true. Longer than that it stops being information: on one frontal night here the sky was last measured at 38% on the Saturday afternoon, and by the time rain arrived at six the next morning it had reached 84%, with the old figure still being reported throughout. The cloud cover **slot** does not use that old reading. Without a measurement it shows `entity_cloud_cover`, which is the weather entity's `cloud_coverage` when none of the card's readings comes from another entity, and `---` only when there is neither.
 
 When the card has neither a measurement nor a reading from the last six hours, it asks the provider: first the entity named under **Cloud cover entity (night fallback)** (`entity_cloud_cover`), read as the slot reads it, the attribute `cloud_coverage` of a weather entity or the state of a sensor, in per cent; and when none is named, or it gives no number, a weather entity that gives `cloud_coverage` (met.no does), the entity of the hourly forecast first and then the card's own weather entity. A blind forecast is the one to avoid: on 26 October at 21:11 Sager said *fair and cooler* under a sky that met.no gave as 99% covered, and it is *unsettled*, with the sky named, when it can read it. What the card measured, now or in the last six hours, always comes first, and an entity that gives no number leaves the sky unknown as it was. The slot is unaffected here too.
 
@@ -334,15 +331,16 @@ Shows today's detailed forecast text.
 Where several entities feed it, **Separate sources** puts each on its own line rather than running them into one paragraph — which matters because providers rarely end their text with a full stop, so without it two forecasts collide mid-sentence.
 
 <details>
-<summary>Extended Section: options in the editor (5)</summary>
+<summary>Extended Section: options in the editor (6)</summary>
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | Entity Extended Forecast | Entity | Entity providing the detailed forecast |
 | &nbsp;&nbsp;Use Attribute | Boolean | Use an attribute of the entity instead of its state |
 | &nbsp;&nbsp;Attribute | String | The attribute containing the forecast text |
-| Entity Today's UV Forecast | String | Optional entity appended to the extended forecast |
-| Entity Today's Fire Danger | String | Optional entity appended to the extended forecast |
+| Entity Today's UV Forecast | Entity | Optional entity appended to the extended forecast |
+| Entity Today's Fire Danger | Entity | Optional entity appended to the extended forecast |
+| Each source on its own line | Boolean | Put each source on its own line instead of running them together (on by default) |
 
 </details>
 
@@ -354,7 +352,7 @@ Each column holds up to eight slots, chosen from the list below and configured h
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/slots-section-highlighted.webp" alt="Slot configuration in the editor" width="720">
 </p>
 
-Up to 8 rows of data in 2 columns. The required entities update dynamically based on which slots are selected.
+The required entities update dynamically based on which slots are selected.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/slots-section.webp" alt="The overview and the slots of a card" width="400">
@@ -384,7 +382,7 @@ Up to 8 rows of data in 2 columns. The required entities update dynamically base
 | `sun_next` | Next sunrise or sunset | 7:10pm |
 | `sun_following` | Following sunrise or sunset | Mon 6:35am |
 | `moon` | Moon phase with dynamic icon and translated name | Waxing crescent |
-| `cloud_cover` | Cloud cover measured from a pyranometer, daylight only | Cloud 24% |
+| `cloud_cover` | Cloud cover measured from a pyranometer by day. At night, or without a pyranometer, it is read from `entity_cloud_cover`, which is `weather_entity` when none of the card's readings comes from another entity | Cloud 24% |
 | `pop` | Chance of rain | 10% |
 | `popforecast` | Rainfall forecast | 10% - 3 to 6mm |
 | `possible_today` | Forecast rain today | Forecast 15-25mm |
@@ -409,7 +407,7 @@ Up to 8 rows of data in 2 columns. The required entities update dynamically base
 
 ### Pressure trend indicator
 
-If you point `entity_pressure_trend` at a trend sensor, the pressure slot shows a small colored arrow next to the value: ↗ green (rising), → gray (steady), ↘ red (falling). Accepted sensor values: numeric rate of change (± beyond 0.05 counts as rising/falling) or the text states `rising` / `steady` / `falling`, with `rising_quickly` and `falling_quickly` drawn as rising and falling.
+If you point `entity_pressure_trend` at a trend sensor, the pressure slot shows a small coloured arrow next to the value: ↗ green (rising), → grey (steady), ↘ red (falling). Accepted sensor values: numeric rate of change (± beyond 0.05 counts as rising/falling) or the text states `rising` / `steady` / `falling`, with `rising_quickly` and `falling_quickly` drawn as rising and falling.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/pressure-trend-words.webp" alt="The pressure slot with its arrow for rising, steady and falling" width="340">
@@ -482,11 +480,11 @@ When the title of a warning names a second hazard (`Heavy precipitation and stro
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/air-quality.webp" alt="The PM2.5 and PM10 slots coloured by the European Air Quality Index, and the row for poor air" width="400">
 </p>
 
-**Lightning.** Point **Lightning distance entity** at a strike detector — [Blitzortung](https://github.com/mrk-its/homeassistant-blitzortung) is the usual one, and needs no hardware — and a storm within range gets a row of its own above any warning: `Thunderstorms 8 km NE`, with the direction when **Lightning azimuth entity** is set as well. The row is red within 15 km, orange to 30 km and yellow beyond, up to `option_lightning_max_distance` (50 km unless you set it); a storm further away is not shown. The distance is read in the unit of its entity, which Blitzortung takes from the unit system of Home Assistant: in miles the row is red within 9 mi, orange to 19 mi, and the range is written in miles too (31 mi unless you set it).
+**Lightning.** Point **Lightning distance entity** at a strike detector — [Blitzortung](https://github.com/mrk-its/homeassistant-blitzortung) is the usual one, and needs no hardware — and a storm within range gets a row of its own above any warning: `Thunderstorms 8 km NE`, with the direction when **Lightning bearing entity** is set as well. The row is red within 15 km, orange to 30 km and yellow beyond, up to `option_lightning_max_distance` (50 km unless you set it); a storm further away is not shown. The distance is read in the unit of its entity, which Blitzortung takes from the unit system of Home Assistant: in miles the row is red within 9 mi, orange to 19 mi, and the range is written in miles too (31 mi unless you set it).
 
 [![Open your Home Assistant instance and show Blitzortung in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mrk-its&repository=homeassistant-blitzortung&category=integration)
 
-**Soft or classic.** The warning rows come in two styles, chosen in the editor under **Appearance** or by `option_warning_style`. The soft style, the default, takes the colour out of the background: the row is a stripe on the left, in the colour of the level, that fades out to the right, and the icon has the colour too. A storm far away is not given a row at all: beyond 30 km it is a small pill with the distance and the direction, which takes almost no room, and from 30 km in it is a bar, and from 15 km in a bolder one. The classic style is the flat bar of a fixed tint with a hard edge on its left, as the card had it before.
+**Soft or classic.** The warning rows come in two styles, chosen in the editor on the **Warnings** page or by `option_warning_style`. The soft style, the default, takes the colour out of the background: the row is a stripe on the left, in the colour of the level, that fades out to the right, and the icon has the colour too. A storm far away is not given a row at all: beyond 30 km it is a small pill with the distance and the direction, which takes almost no room, and from 30 km in it is a bar, and from 15 km in a bolder one. The classic style is the flat bar of a fixed tint with a hard edge on its left, as the card had it before.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warning-styles.webp" alt="The soft style and the classic style side by side, with a storm far away shown as a pill in the soft one" width="820">
@@ -495,12 +493,19 @@ When the title of a warning names a second hazard (`Heavy precipitation and stro
 This is deliberately part of the warnings section rather than a slot. An approaching storm is a warning in the same sense a rain alert is, and the section already appears and vanishes on its own, where a slot would sit empty most of the time — six weeks of readings at the station this was built against recorded no strikes at all. **Show expiry time** appends when it lifts; without it the row states the hazard alone.
 
 <details>
-<summary>Warnings Section: options in the editor (2)</summary>
+<summary>Warnings Section: options in the editor (9)</summary>
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | Warning entity | Entity | MeteoAlarm-compatible binary sensor |
+| Lightning distance entity | Entity | Distance of the last strike, from Blitzortung or a strike detector. A storm within range adds a row |
+| Lightning bearing entity | Entity | Direction of the last strike, shown in the row |
+| Warn within | Number | Storms further away than this are ignored. Empty: 50 km |
 | Show expiry time | Boolean | Append when the warning ends |
+| Warn when the air is poor | Boolean | A row when PM2.5 or PM10 is poor or worse by the European Air Quality Index. On by default; offered once a particulate sensor is set |
+| Warnings style | Choice | `soft` (the default) or `classic` |
+| Colour the fire danger in the slots | Boolean | Colour the fire danger slot by its level |
+| Colour the fire danger in the daily forecast | Boolean | The same in the vertical daily forecast |
 
 </details>
 
@@ -545,7 +550,7 @@ Point **Solar radiation entity**, on the page **Sky and rain from sensors**, at 
 
 Worth knowing about its limits:
 
-- **Daylight only.** At night there is no signal at all. The slot falls back to a provider's cloud cover entity if you configure one, and shows `---` otherwise.
+- **Daylight only.** At night there is no signal at all. The slot then shows the cloud cover entity (`entity_cloud_cover`); left empty, that is the weather entity, when none of the card's readings comes from another entity. With neither, it shows `---`.
 - **It stops below 10° of elevation**, where the air-mass model softens and morning haze distorts the reading, rather than reporting confident nonsense at dawn and dusk. The morning and evening cut-offs are set separately, under **Min sun elevation**, because obstructions rarely are symmetrical: a building to the west shades the late sun while the eastern horizon stays clear, and a single threshold then has to be set for the worse side. Five days of measurements here showed cloud reading 41% at six in the evening against 6% at noon, over a cloudless week — all of it the house.
 - **The clear-sky model uses a fixed atmospheric transmittance**, so it reads a little high in hazy or dusty air and a little low in very clean air. Good enough to tell clear from overcast; not a radiometric instrument.
 - **The sensor must be clean, level and unshaded.** A pyranometer that catches a roof edge each morning will report cloud that isn't there, every morning.
@@ -554,7 +559,7 @@ If your station has a rain gauge, point **Rain rate entity** at it too (mm/h). A
 
 A weather entity that drops out for a moment, as some providers do at a fixed time every hour, keeps its last condition for ten seconds, so the icon does not flash.
 
-The measurement can also correct the condition icon, under **Measurement corrects the icon**. The icon then follows the ordinary cloud bands — clear below 25%, lightly cloudy to 50%, cloudy to 75%, overcast above — rather than the provider's guess. After dark, or with the sun under the cut-off of the pyranometer, the icon follows the **Cloud cover entity (night fallback)** if one is named; by day it does not, with or without a pyranometer, as the cloud slot does; for a plain sky only, since a forecast of cloud does not overrule a claim of rain, snow or a storm.
+The measurement can also correct the condition icon, under **Measurement corrects the icon**. The icon then follows the ordinary cloud bands — clear below 25%, lightly cloudy to 50%, cloudy to 75%, overcast above — rather than the provider's guess. After dark, or with the sun under the cut-off of the pyranometer, the icon follows the **Cloud cover entity (night fallback)**, which left empty is the weather entity, as for the slot. By day the icon never takes the cloud cover from the provider, with or without a pyranometer, while the slot does whenever it has no measurement. The night fallback changes a plain sky only, since a forecast of cloud does not overrule a claim of rain, snow or a storm.
 
 Only the plain sky icons are normally touched: rain, snow and fog are things a provider knows about and the sensors cannot see, so those are left alone. There are two exceptions, and they are not the same.
 
@@ -591,9 +596,6 @@ The two are independent: the sun override only changes day to night and back, ne
 </p>
 
 The card supports multiple icon packs, selectable from the editor's **Appearance → Icon Pack** dropdown (in earlier versions it was under Global Options).
-
-<details>
-<summary>Icon packs (6)</summary>
 
 <details>
 <summary>Icon packs (6)</summary>
@@ -647,7 +649,7 @@ option_effects_area: overview    # overview or card
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/effects-area.webp" alt="Snow behind the overview only, and behind the whole card" width="820">
 </p>
 
-Behind the top part of the card, or the whole of it, the weather moves: clouds drift across at the speed of the wind, rain falls and slants with it, snow sways, stars come out on a clear night, fog rolls in and a storm flashes. It is off unless you ask for it. You can set it in the editor, under **Appearance**, next to the icon pack, or in YAML.
+Behind the top part of the card, or the whole of it, the weather moves: clouds drift across at the speed of the wind, rain falls and slants with it, snow sways, stars come out on a clear night, fog rolls in and a storm flashes. A new card starts with `subtle`; a card you already have stays as it was, which is off unless you set it. You can set it in the editor, under **Appearance**, next to the icon pack, or in YAML.
 
 - **It draws a good deal of weather,** much of it worked out from what the card measures, since Home Assistant has no state for it. A reading that is not there simply leaves its effect out.
 
@@ -677,7 +679,7 @@ Behind the top part of the card, or the whole of it, the weather moves: clouds d
 
 ## Daily Forecast Section
 
-Hovering a column shows the full forecast for that day, including the precipitation amount:
+With **Enable forecast tooltips** on (`option_tooltips`, off by default), hovering a column shows the forecast for that day: the date, the description, the high and the low, the rain and the wind. The charts show the same tooltip.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/tooltip-forecast.webp" alt="Forecast tooltip on hover" width="420">
@@ -698,26 +700,33 @@ Two layout options: **Horizontal** (default, up to 5 days) and **Vertical** (up 
 
 The days can share the section with an hourly view, shown as a second tab or on its own. It has settings of its own, described under [Hourly Forecast Section](#hourly-forecast-section).
 
-Hovering over any forecast day column shows a tooltip with date, weather description, max/min temperatures, precipitation, and wind speed/direction. The tooltip content is identical to the Charts section tooltip.
-
 <details>
-<summary>Daily Forecast Section: options in the editor (13)</summary>
+<summary>Daily Forecast Section: options in the editor (22)</summary>
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| Weather Entity with Forecasts | String | Main weather entity for forecast data |
-| Forecast Type | String | `daily` or `twice_daily` (an existing `hourly` is read as `daily`) |
-| Entity Forecast Icon 1 | String | Entity for forecast condition icon |
-| Entity Forecast Summary 1 | String | Entity for forecast summary text (also used in hover tooltips) |
-| Entity Forecast Min 1 | String | Forecast minimum temperature |
-| Entity Forecast Max 1 | String | Forecast maximum temperature |
-| Entity Forecast Chance of Rain 1 | String | Precipitation probability |
-| Entity Forecast Possible Rain 1 | String | Estimated rainfall amount |
-| Entity Extended Forecast 1 | String | Detailed forecast text (vertical only) |
-| Entity Fire Danger 1 | String | Fire danger forecast (vertical only) |
-| Include Today in Forecast | Boolean | Start the strip from today instead of tomorrow |
+| Weather entity with forecasts | Entity | Main weather entity for forecast data |
+| Forecast type | Choice | `daily` or `twice_daily` (an existing `hourly` is read as `daily`) |
+| Forecast icon 1 | Entity | Entity for forecast condition icon |
+| Forecast summary 1 | Entity | Entity for forecast summary text (also used in hover tooltips) |
+| &nbsp;&nbsp;Use attribute | Boolean | Read the summary from an attribute instead of the state (for a sensor) |
+| &nbsp;&nbsp;Attribute | String | The attribute containing the summary |
+| Forecast min 1 | Entity | Forecast minimum temperature |
+| Forecast max 1 | Entity | Forecast maximum temperature |
+| Forecast chance of rain 1 | Entity | Precipitation probability |
+| Forecast possible rain 1 | Entity | Estimated rainfall amount |
+| Extended forecast 1 | Entity | Detailed forecast text (vertical only) |
+| &nbsp;&nbsp;Use attribute | Boolean | Read the text from an attribute instead of the state |
+| &nbsp;&nbsp;Attribute | String | The attribute containing the text |
+| Fire danger 1 | Entity | Fire danger forecast (vertical only) |
+| Daily forecast layout | Choice | Horizontal (the default) or vertical |
+| Daily forecast days | Number | Days to show: up to 5 horizontal, up to 7 vertical |
+| Daily extended days | Number | Days with the extended text (vertical only) |
+| Enable forecast tooltips | Boolean | The tooltip of a day on hover, in the columns and the charts |
+| Include today in forecast | Boolean | Start the strip from today instead of tomorrow |
 | Show date next to day | Boolean | Locale-formatted date after the day name (day label font shrinks to fit) |
-| Show forecast wind | Boolean | Wind speed/direction in each forecast column |
+| Show precipitation probability in forecast | Boolean | The chance of rain in each forecast column |
+| Show wind in forecast | Boolean | Wind speed/direction in each forecast column |
 
 </details>
 
@@ -802,12 +811,14 @@ option_hourly_wind: true
 An integrated chart rendered directly below the daily forecast, showing the same days as the forecast strip.
 
 <details>
-<summary>Charts Section: options in the editor (2)</summary>
+<summary>Charts Section: options in the editor (4)</summary>
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| Show Temperature Chart | Boolean | Show max/min temperature polylines |
-| Show Precipitation Chart | Boolean | Show precipitation bars with mm labels |
+| Show temperature chart | Boolean | Show max/min temperature polylines |
+| Show precipitation chart | Boolean | Show precipitation bars with mm labels |
+| Chart height | Number | The height of the chart in pixels; the labels grow with it. Empty: 75 |
+| Rain scale, at least | Number | The bars are drawn against at least this much rain, so a little rain is a short bar. Empty: 10 mm (0.4 in); `0` scales to the wettest day |
 
 </details>
 
@@ -895,7 +906,7 @@ Almost all settings can be configured in the GUI editor. The YAML reference belo
 ## Global Settings
 
 <details>
-<summary>Global Settings: YAML keys (17)</summary>
+<summary>Global Settings: YAML keys (21)</summary>
 
 | Variable | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
@@ -916,6 +927,10 @@ Almost all settings can be configured in the GUI editor. The YAML reference belo
 | `option_warning_style` | String | `soft` | The style of the warning rows: `soft` (a stripe that fades out, a small pill for a storm far away) or `classic` (the flat tinted bar) |
 | `option_effects_area` | String | `overview` | Where it is drawn: behind the top part of the card (`overview`) or behind the whole card (`card`) |
 | `icon_pack_path` | String | — | Path template for custom icon pack |
+| `option_time_format` | String | `system` | `system` (follows [Settings → Profile](https://my.home-assistant.io/redirect/profile/) in HA), `12hour` or `24hour` |
+| `option_locale` | String | none | Locale for timestamp and moon phase: `bg`, `cs`, `da`, `de`, `en`, `es`, `fr`, `he`, `it`, `nl`, `pl`, `ru`, `sr`, `sr-Latn`, `ua` |
+| `text_update_time_prefix` | String | none | Prefix for the update time display |
+| `option_editor_all_entities` | Boolean | `false` | Editor only: offer every entity in the pickers instead of only the ones that fit the field |
 
 </details>
 
@@ -946,10 +961,6 @@ double_tap_action:
     entity_id: light.living_room
 ```
 
-| `option_time_format` | String | `system` | `system` (follows [Settings → Profile](https://my.home-assistant.io/redirect/profile/) in HA), `12hour` or `24hour` |
-| `option_locale` | String | none | Locale for timestamp and moon phase: `bg`, `cs`, `da`, `de`, `en`, `es`, `fr`, `he`, `it`, `nl`, `pl`, `ru`, `sr`, `sr-Latn`, `ua` |
-| `text_update_time_prefix` | String | none | Prefix for the update time display |
-
 ## Overview Settings
 
 <details>
@@ -972,7 +983,7 @@ double_tap_action:
 | `forecast_text_alignment` | String | `center` | `left`, `center` or `right` for the condition text |
 | `option_local_forecast` | Boolean | `false` | Compute a local Zambretti forecast and show it as the overview summary text (uses `entity_pressure`, `entity_pressure_trend`, `entity_wind_bearing`, `entity_wind_speed`) |
 | `option_local_forecast_verbose` | Boolean | `false` | Full-sentence forecast text with a pressure-tendency clause |
-| `option_forecast_altitude` | Number | none | Station altitude in meters — set only when the pressure sensor reports absolute pressure |
+| `option_forecast_altitude` | Number | none | Station altitude in metres — set only when the pressure sensor reports absolute pressure |
 | `option_trend_window_hours` | Number | `3` | Time window of your pressure trend sensor, in hours — the tidal correction is averaged over it |
 | `option_forecast_algorithm` | String | `zambretti` | `zambretti` or `sager` |
 | `entity_wind_bearing_6h` | String | none | Wind bearing six hours ago, from a statistics helper — optional, sharpens one branch of Sager |
@@ -1012,7 +1023,7 @@ double_tap_action:
 | `entity_rainfall` | String | none | Required for `rainfall` |
 | `entity_humidity` | String | none | Required for `humidity` |
 | `entity_pressure` | String | none | Required for `pressure` |
-| `entity_pressure_trend` | String | none | Optional trend sensor — shows a colored ↗/→/↘ arrow next to the pressure value |
+| `entity_pressure_trend` | String | none | Optional trend sensor — shows a coloured ↗/→/↘ arrow next to the pressure value |
 | `pressure_units` | String | none | Optional pressure unit label |
 | `entity_observed_max` | String | none | Required for `observed_max`, `temp_maximums` |
 | `entity_observed_min` | String | none | Required for `observed_min`, `temp_minimums` |
@@ -1073,12 +1084,12 @@ double_tap_action:
 
 Default slot values: l1=`forecast_max`, l2=`forecast_min`, l3=`wind`, l4=`pressure`, l5=`sun_next`, l6–l8=`remove`, r1=`popforecast`, r2=`humidity`, r3=`uv_summary`, r4=`moon`, r5=`sun_following`, r6–r8=`remove`.
 
-A slot that you did not choose, and that has nothing to read, is not drawn, and not a row of `---`: the wind, the pressure and the humidity when the weather entity does not give them (and no entity of their own is set), the UV summary when `entity_uv_alert_summary` is not set, the chance of rain when the forecast gives neither a chance nor an amount, as the moon, which was not drawn without its entity, and the sun without `entity_sun`. A slot that you choose is always drawn, with `---` when it finds nothing; and so is one whose entity you set, while it is unavailable.
+A default slot that has nothing to read is left out instead of showing `---`: the wind, the pressure and the humidity when the weather entity does not give them (and no entity of their own is set), the UV summary when `entity_uv_alert_summary` is not set, and the chance of rain when the forecast gives neither a chance nor an amount. A slot that you choose is always drawn, with `---` when it finds nothing, and so is one whose entity you set while it is unavailable. The sun and the moon are the exception, chosen or not: the sun is not drawn when the entity in `entity_sun` is not there (it is `sun.sun` unless you set another), and the moon is not drawn without `entity_moon`.
 
 ## Daily Forecast Section
 
 <details>
-<summary>Daily Forecast Section: YAML keys (22)</summary>
+<summary>Daily Forecast Section: YAML keys (24)</summary>
 
 | Variable | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
@@ -1112,7 +1123,7 @@ A slot that you did not choose, and that has nothing to read, is not drawn, and 
 ## Hourly Forecast Section
 
 <details>
-<summary>Hourly Forecast Section: YAML keys (10)</summary>
+<summary>Hourly Forecast Section: YAML keys (9)</summary>
 
 | Variable | Type | Default | Description |
 | -------- | ---- | ------- | ----------- |
@@ -1124,7 +1135,6 @@ A slot that you did not choose, and that has nothing to read, is not drawn, and 
 | `option_hourly_shade_night` | Boolean | `true` | Shade the hours the sun is down; calculated from `latitude`/`longitude`, not read from a sensor |
 | `option_hourly_precipitation` | Boolean | `true` | Rainfall under the hours expecting some |
 | `option_hourly_pop` | Boolean | `true` | The chance of rain under the hours that have one |
-| `option_editor_all_entities` | Boolean | `false` | Editor only: offer every entity in the lists of the pickers that offer what a field can read, instead of what it can read |
 | `option_hourly_wind` | Boolean | `false` | Wind speed under each hour, in the hourly entity's unit |
 
 </details>
@@ -1143,7 +1153,7 @@ A slot that you did not choose, and that has nothing to read, is not drawn, and 
 
 </details>
 
-The chart uses the same `weather_entity` and `daily_forecast_days` settings as the Daily Forecast section. No additional entities are required.
+The chart shows the same days as the Daily Forecast section (`daily_forecast_days`), from `weather_entity` or, without one, from the per-day sensors. No other entities are needed.
 
 [license-shield]: https://img.shields.io/github/license/rudizl/platinum-weather-card-plus-charts.svg?style=flat
 [releases-shield]: https://img.shields.io/github/v/release/rudizl/platinum-weather-card-plus-charts?style=flat
