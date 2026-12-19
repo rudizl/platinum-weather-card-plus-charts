@@ -160,7 +160,7 @@ Four layout options are available:
 | Dew point entity | Entity | The dew point, for the word under the apparent temperature |
 | Show how the air feels | Boolean | A word under the apparent temperature, from the dew point: dry, comfortable, muggy |
 
-The card titles are on the **Card** page; the layout, the decimals and the separator under **Appearance**; Zambretti and Sager on the **Local forecast** page.
+The card titles are on the **Card and language** page; the layout, the decimals and the separator under **Appearance**; Zambretti and Sager on the **Local forecast** page.
 
 </details>
 
@@ -274,7 +274,7 @@ The line between the two cases is worth stating plainly: **convection builds ove
 
 Cloud cover comes from the pyranometer if you have one configured, and rain from the gauge. The forecast holds on to a shower for ninety minutes after it stops, since a dry gap in the middle of a convective spell is not fine weather — on one evening here it rained at eight, stopped for two hours and resumed at eleven, and in the gap the forecast read *fair*. The rain rate slot is unaffected and still reports what the gauge says this minute. Without a pyranometer Sager still works, assuming partly cloudy — it simply loses the advantage that made it worth choosing.
 
-After dark a pyranometer says nothing, which is precisely when that advantage would go missing, so the forecast falls back to the last reading taken in daylight — for six hours. That reaches from dusk into the small hours, where a stale figure is still roughly true. Longer than that it stops being information: on one frontal night here the sky was last measured at 38% on the Saturday afternoon, and by the time rain arrived at six the next morning it had reached 84%, with the old figure still being reported throughout. The cloud cover **slot** is unaffected and still shows `---` at night, since it reports a measurement rather than a forecast input.
+After dark a pyranometer says nothing, which is precisely when that advantage would go missing, so the forecast falls back to the last reading taken in daylight — for six hours. That reaches from dusk into the small hours, where a stale figure is still roughly true. Longer than that it stops being information: on one frontal night here the sky was last measured at 38% on the Saturday afternoon, and by the time rain arrived at six the next morning it had reached 84%, with the old figure still being reported throughout. The cloud cover **slot** does not use that old reading. Without a measurement it shows `entity_cloud_cover`, which is the weather entity's `cloud_coverage` when none of the card's readings comes from another entity, and `---` only when there is neither.
 
 When the card has neither a measurement nor a reading from the last six hours, it asks the provider: first the entity named under **Cloud cover entity (night fallback)** (`entity_cloud_cover`), read as the slot reads it, the attribute `cloud_coverage` of a weather entity or the state of a sensor, in per cent; and when none is named, or it gives no number, a weather entity that gives `cloud_coverage` (met.no does), the entity of the hourly forecast first and then the card's own weather entity. A blind forecast is the one to avoid: on 26 October at 21:11 Sager said *fair and cooler* under a sky that met.no gave as 99% covered, and it is *unsettled*, with the sky named, when it can read it. What the card measured, now or in the last six hours, always comes first, and an entity that gives no number leaves the sky unknown as it was. The slot is unaffected here too.
 
@@ -331,7 +331,7 @@ Shows today's detailed forecast text.
 Where several entities feed it, **Separate sources** puts each on its own line rather than running them into one paragraph — which matters because providers rarely end their text with a full stop, so without it two forecasts collide mid-sentence.
 
 <details>
-<summary>Extended Section: options in the editor (5)</summary>
+<summary>Extended Section: options in the editor (6)</summary>
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
@@ -340,6 +340,7 @@ Where several entities feed it, **Separate sources** puts each on its own line r
 | &nbsp;&nbsp;Attribute | String | The attribute containing the forecast text |
 | Entity Today's UV Forecast | Entity | Optional entity appended to the extended forecast |
 | Entity Today's Fire Danger | Entity | Optional entity appended to the extended forecast |
+| Each source on its own line | Boolean | Put each source on its own line instead of running them together (on by default) |
 
 </details>
 
@@ -479,11 +480,11 @@ When the title of a warning names a second hazard (`Heavy precipitation and stro
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/air-quality.webp" alt="The PM2.5 and PM10 slots coloured by the European Air Quality Index, and the row for poor air" width="400">
 </p>
 
-**Lightning.** Point **Lightning distance entity** at a strike detector — [Blitzortung](https://github.com/mrk-its/homeassistant-blitzortung) is the usual one, and needs no hardware — and a storm within range gets a row of its own above any warning: `Thunderstorms 8 km NE`, with the direction when **Lightning azimuth entity** is set as well. The row is red within 15 km, orange to 30 km and yellow beyond, up to `option_lightning_max_distance` (50 km unless you set it); a storm further away is not shown. The distance is read in the unit of its entity, which Blitzortung takes from the unit system of Home Assistant: in miles the row is red within 9 mi, orange to 19 mi, and the range is written in miles too (31 mi unless you set it).
+**Lightning.** Point **Lightning distance entity** at a strike detector — [Blitzortung](https://github.com/mrk-its/homeassistant-blitzortung) is the usual one, and needs no hardware — and a storm within range gets a row of its own above any warning: `Thunderstorms 8 km NE`, with the direction when **Lightning bearing entity** is set as well. The row is red within 15 km, orange to 30 km and yellow beyond, up to `option_lightning_max_distance` (50 km unless you set it); a storm further away is not shown. The distance is read in the unit of its entity, which Blitzortung takes from the unit system of Home Assistant: in miles the row is red within 9 mi, orange to 19 mi, and the range is written in miles too (31 mi unless you set it).
 
 [![Open your Home Assistant instance and show Blitzortung in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mrk-its&repository=homeassistant-blitzortung&category=integration)
 
-**Soft or classic.** The warning rows come in two styles, chosen in the editor under **Appearance** or by `option_warning_style`. The soft style, the default, takes the colour out of the background: the row is a stripe on the left, in the colour of the level, that fades out to the right, and the icon has the colour too. A storm far away is not given a row at all: beyond 30 km it is a small pill with the distance and the direction, which takes almost no room, and from 30 km in it is a bar, and from 15 km in a bolder one. The classic style is the flat bar of a fixed tint with a hard edge on its left, as the card had it before.
+**Soft or classic.** The warning rows come in two styles, chosen in the editor on the **Warnings** page or by `option_warning_style`. The soft style, the default, takes the colour out of the background: the row is a stripe on the left, in the colour of the level, that fades out to the right, and the icon has the colour too. A storm far away is not given a row at all: beyond 30 km it is a small pill with the distance and the direction, which takes almost no room, and from 30 km in it is a bar, and from 15 km in a bolder one. The classic style is the flat bar of a fixed tint with a hard edge on its left, as the card had it before.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/rudizl/platinum-weather-card-plus-charts/master/images/warning-styles.webp" alt="The soft style and the classic style side by side, with a storm far away shown as a pill in the soft one" width="820">
@@ -549,7 +550,7 @@ Point **Solar radiation entity**, on the page **Sky and rain from sensors**, at 
 
 Worth knowing about its limits:
 
-- **Daylight only.** At night there is no signal at all. The slot falls back to a provider's cloud cover entity if you configure one, and shows `---` otherwise.
+- **Daylight only.** At night there is no signal at all. The slot then shows the cloud cover entity (`entity_cloud_cover`); left empty, that is the weather entity, when none of the card's readings comes from another entity. With neither, it shows `---`.
 - **It stops below 10° of elevation**, where the air-mass model softens and morning haze distorts the reading, rather than reporting confident nonsense at dawn and dusk. The morning and evening cut-offs are set separately, under **Min sun elevation**, because obstructions rarely are symmetrical: a building to the west shades the late sun while the eastern horizon stays clear, and a single threshold then has to be set for the worse side. Five days of measurements here showed cloud reading 41% at six in the evening against 6% at noon, over a cloudless week — all of it the house.
 - **The clear-sky model uses a fixed atmospheric transmittance**, so it reads a little high in hazy or dusty air and a little low in very clean air. Good enough to tell clear from overcast; not a radiometric instrument.
 - **The sensor must be clean, level and unshaded.** A pyranometer that catches a roof edge each morning will report cloud that isn't there, every morning.
@@ -558,7 +559,7 @@ If your station has a rain gauge, point **Rain rate entity** at it too (mm/h). A
 
 A weather entity that drops out for a moment, as some providers do at a fixed time every hour, keeps its last condition for ten seconds, so the icon does not flash.
 
-The measurement can also correct the condition icon, under **Measurement corrects the icon**. The icon then follows the ordinary cloud bands — clear below 25%, lightly cloudy to 50%, cloudy to 75%, overcast above — rather than the provider's guess. After dark, or with the sun under the cut-off of the pyranometer, the icon follows the **Cloud cover entity (night fallback)** if one is named; by day it does not, with or without a pyranometer, as the cloud slot does; for a plain sky only, since a forecast of cloud does not overrule a claim of rain, snow or a storm.
+The measurement can also correct the condition icon, under **Measurement corrects the icon**. The icon then follows the ordinary cloud bands — clear below 25%, lightly cloudy to 50%, cloudy to 75%, overcast above — rather than the provider's guess. After dark, or with the sun under the cut-off of the pyranometer, the icon follows the **Cloud cover entity (night fallback)**, which left empty is the weather entity, as for the slot. By day the icon never takes the cloud cover from the provider, with or without a pyranometer, while the slot does whenever it has no measurement. The night fallback changes a plain sky only, since a forecast of cloud does not overrule a claim of rain, snow or a storm.
 
 Only the plain sky icons are normally touched: rain, snow and fog are things a provider knows about and the sensors cannot see, so those are left alone. There are two exceptions, and they are not the same.
 
