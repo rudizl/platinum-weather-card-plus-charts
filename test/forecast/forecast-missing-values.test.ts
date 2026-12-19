@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import '../src/platinum-weather-card';
-import { forecastNumber } from '../src/platinum-weather-card';
-import { makeHass, baseConfig, renderCard, warnings } from './helpers';
+import '../../src/platinum-weather-card';
+import { forecastNumber } from '../../src/platinum-weather-card';
+import { makeHass, baseConfig, renderCard, warnings } from '../helpers';
 
 // #133: the DWD integration sends precipitation_probability: null for every day and every hour when it reads MOSMIX_S (its
 // "hourly update" option), which has no chance of rain at all. The card turned null into the text "null" and that into NaN, and

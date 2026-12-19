@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import '../src/platinum-weather-card';
-import { TRANSLATIONS } from '../src/translations';
-import { makeHass, makeForecast, baseConfig, renderCard } from './helpers';
+import '../../src/platinum-weather-card';
+import { TRANSLATIONS } from '../../src/translations';
+import { makeHass, makeForecast, baseConfig, renderCard } from '../helpers';
 
 // #106: the days down said "Chance of rain" and "Possible rain" in English whatever the card's language. They are card
 // translations now, in every language, for a weather entity and for per-day sensors.
