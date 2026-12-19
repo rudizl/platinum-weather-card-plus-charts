@@ -227,3 +227,47 @@ describe('the warning for a key set to the weather entity by hand (#133)', () =>
     expect(popWarning(el)[0]).toContain('entity_pop_1 attribute forecast[1].precipitation_probability not found');
   });
 });
+
+// POB0815's own forecast from #133 (DWD, MOSMIX_S): every day null, rain on the 20th and 21st. The sensor series starts with
+// tomorrow (_1 is tomorrow; today is sensor.regenwahrscheinlichkeit_heute), and so does the strip by default.
+describe('the configuration and the data of #133', () => {
+  const rows: Array<[number, string, number, number, number]> = [
+    [19, 'cloudy', 3, 1, 0], [20, 'rainy', 6, 1, 0.8], [21, 'rainy', 4, 1, 3], [22, 'cloudy', 2, -1, 0],
+    [23, 'cloudy', 4, -1, 0], [24, 'cloudy', 7, 1, 0], [25, 'cloudy', 7, 2, 0],
+  ];
+  const dwd = rows.map(([d, condition, temperature, templow, precipitation]) => ({
+    datetime: `2026-12-${d}T00:00:00Z`, condition, precipitation_probability: null, temperature, templow, precipitation, uv_index: null,
+  }));
+  const series: Record<string, { state: string; attributes?: Record<string, unknown> }> = {
+    'sensor.regenwahrscheinlichkeit_heute': { state: '12' },
+  };
+  [57, 69, 28, 33, 26].forEach((v, i) => { series[`sensor.regenwahrscheinlichkeit_${i + 1}`] = { state: String(v) }; });
+  const user = {
+    section_order: ['overview', 'slots', 'daily_forecast', 'charts', 'warnings', 'extended'], show_section_charts: true,
+    option_show_precipitation_chart: true, option_show_temperature_chart: true, show_section_hourly_forecast: true,
+    entity_pop: 'sensor.regenwahrscheinlichkeit_heute',
+  };
+  const icons = (el: HTMLElement) => [...(el.shadowRoot?.querySelectorAll('.day-horiz [data-icon]') ?? [])].map((e) => /rain/.test(e.getAttribute('data-icon') ?? '') ? 'rain' : 'cloud');
+  it('shows the dashes and no warning, as posted', async () => {
+    const el = await mount(user, dwd, [], series);
+    expect(across(el)).toEqual(['---', '---', '---', '---', '---']);
+    expect(warnings(el)).toEqual([]);
+    expect(html(el)).not.toContain('NaN');
+  });
+  it('with entity_pop_1 the icon and the chance of rain of a column are the same day', async () => {
+    const el = await mount({ ...user, entity_pop_1: 'sensor.regenwahrscheinlichkeit_1' }, dwd, [], series);
+    expect(icons(el)).toEqual(['rain', 'rain', 'cloud', 'cloud', 'cloud']);
+    expect(across(el)).toEqual(['57', '69', '28', '33', '26']);
+    expect(warnings(el)).toEqual([]);
+  });
+  it('twice daily, with the series and no icon, draws the days from the day entries', async () => {
+    const twice = rows.flatMap(([d, condition, temperature, templow]) => [
+      { datetime: `2026-12-${d}T06:00:00Z`, is_daytime: true, condition, temperature, precipitation_probability: null },
+      { datetime: `2026-12-${d}T18:00:00Z`, is_daytime: false, condition: 'cloudy', temperature: templow, precipitation_probability: null },
+    ]);
+    const el = await mount({ ...user, forecast_type: 'twice_daily', entity_pop_1: 'sensor.regenwahrscheinlichkeit_1', option_show_temperature_chart: false }, twice, [], series);
+    expect(icons(el)).toEqual(['rain', 'rain', 'cloud', 'cloud', 'cloud']);
+    expect(across(el)).toEqual(['57', '69', '28', '33', '26']);
+    expect(texts(el, '.daily-forecast-horiz-section .highTemp')).toEqual(['6', '4', '2', '4', '7']);
+  });
+});
