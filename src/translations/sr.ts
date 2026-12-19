@@ -410,6 +410,8 @@ const sr: Translation = {
   "card": {
     "tab_daily": "Дневно",
     "tab_hourly": "По сату",
+    "forecast_chance_of_rain": "Вероватноћа кише",
+    "forecast_possible_rain": "Могућа киша",
     "comfort_dry": "Суво",
     "comfort_pleasant": "Пријатно",
     "comfort_comfortable": "Удобно",

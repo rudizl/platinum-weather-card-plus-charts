@@ -410,6 +410,8 @@ const ua: Translation = {
   "card": {
     "tab_daily": "Денний",
     "tab_hourly": "Погодинний",
+    "forecast_chance_of_rain": "Ймовірність дощу",
+    "forecast_possible_rain": "Можливий дощ",
     "comfort_dry": "Сухо",
     "comfort_pleasant": "Приємно",
     "comfort_comfortable": "Комфортно",

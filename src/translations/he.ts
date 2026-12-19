@@ -410,6 +410,8 @@ const he: Translation = {
   "card": {
     "tab_daily": "יומית",
     "tab_hourly": "שעתית",
+    "forecast_chance_of_rain": "סיכוי לגשם",
+    "forecast_possible_rain": "גשם אפשרי",
     "comfort_dry": "יבש",
     "comfort_pleasant": "נעים",
     "comfort_comfortable": "נוח",
