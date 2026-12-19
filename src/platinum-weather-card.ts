@@ -61,6 +61,37 @@ const FORECAST_DAY_KEYS = [
   'entity_forecast_max_1', 'entity_pop_1', 'entity_pos_1',
 ] as const;
 
+// The figures of a forecast entry. Each is a number or it is missing: a provider that has no chance of rain for a day sends
+// null (DWD, when it reads MOSMIX_S, which has none at all), and some send text. Read as numbers, both came out as NaN (#133).
+const NUMERIC_FORECAST_KEYS = new Set([
+  'temperature', 'templow', 'apparent_temperature', 'dew_point', 'humidity', 'pressure', 'precipitation',
+  'precipitation_probability', 'wind_speed', 'wind_gust_speed', 'uv_index', 'cloud_coverage',
+]);
+
+// A figure from a forecast or a sensor state, or undefined when there is none: null, nothing, and text that is not a number,
+// such as "12 %" or "unknown", are missing and the card shows its dashes for them, never NaN (#133).
+export function forecastNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+// A chance of rain as the card writes it: the whole percent, or the dashes when there is none.
+function percentOrDashes(value: unknown): number | string {
+  const n = forecastNumber(value);
+  return n === undefined ? '---' : Math.round(n);
+}
+
+// One value of a forecast entry: missing when the provider sent null, or, for a figure, anything that is not a number.
+function forecastValue(entry: Record<string, unknown> | undefined, key: string): unknown {
+  const v = entry?.[key];
+  if (v === undefined || v === null) return undefined;
+  if (NUMERIC_FORECAST_KEYS.has(key) && forecastNumber(v) === undefined) return undefined;
+  return v;
+}
+
 
 /* eslint no-console: 0 */
 console.info(
@@ -338,8 +369,9 @@ export class PlatinumWeatherCard extends LitElement {
     // per-day keys can only ever be that entity when the data comes from it, and
     // leaving them out gave an empty strip with nothing to say why (#24). So when
     // the user has set none of them, they are the weather entity — in the card's
-    // own copy of the configuration, never written back. Any one of them set, to
-    // a sensor or to a weather entity, is a choice and nothing is filled in.
+    // own copy of the configuration, never written back. Where the icon is set, to
+    // a sensor or to a weather entity, the user has chosen and nothing is filled in;
+    // without the icon there is no strip, so the empty ones are filled (#133).
     //
     // The measurements are filled in one by one: each that the user left empty is
     // the weather entity's temperature, humidity and so on. They used to follow the
@@ -355,6 +387,10 @@ export class PlatinumWeatherCard extends LitElement {
     };
     if (cfg.weather_entity) {
       if (!FORECAST_DAY_KEYS.some((k) => cfg[k])) FORECAST_DAY_KEYS.forEach(fill);
+      // The strip draws a day only where it has an icon for it, and ends at the first day without one. A card that names a
+      // series for one of the others (the chance of rain from sensor.x_1, sensor.x_2 ...) and no icon had no strip at all
+      // (#133). The icon and whatever else it leaves empty are the weather entity's; a series it names stays its own.
+      else if (!cfg.entity_forecast_icon_1) FORECAST_DAY_KEYS.forEach(fill);
       // where any measurement is a station's, the provider's sky is the hourly entity's first (see providerCloudFraction), and that order
       // is kept: the fallback is filled in only when no measurement is another entity's
       MEASUREMENT_KEYS.forEach(fill);
@@ -1481,11 +1517,11 @@ export class PlatinumWeatherCard extends LitElement {
           popData = this._getForecastPropFromWeather(this.forecast1, forecastDate, 'precipitation_probability');
         }
       //const popData = this._getForecastPropFromWeather(this.hass.states[popEntity].attributes.forecast, forecastDate, 'precipitation_probability');
-        pop = popEntity && this._config.option_show_forecast_pop !== false ? html`<li class="f-slot-horiz-text"><span><div class="slot-text pop">${this.hass.states[popEntity] && popData !== undefined ? Math.round(Number(popData)) : "---"}</div><div class="unit">%</div></span></li>` : html``;
+        pop = popEntity && this._config.option_show_forecast_pop !== false ? html`<li class="f-slot-horiz-text"><span><div class="slot-text pop">${this.hass.states[popEntity] ? percentOrDashes(popData) : "---"}</div><div class="unit">%</div></span></li>` : html``;
       } else {
         start = this._config.entity_pop_1 ? this._config.entity_pop_1.match(/(\d+)(?!.*\d)/g) : false;
         const popEntity = start && this._config.entity_pop_1 ? this._config.entity_pop_1.replace(/(\d+)(?!.*\d)/g, String(Number(start) + i)) : undefined;
-        pop = start && this._config.option_show_forecast_pop !== false ? html`<li class="f-slot-horiz-text"><span><div class="slot-text pop">${popEntity && this.hass.states[popEntity] ? Math.round(Number(this.hass.states[popEntity].state)) : "---"}</div><div class="unit">%</div></span></li>` : html``;
+        pop = start && this._config.option_show_forecast_pop !== false ? html`<li class="f-slot-horiz-text"><span><div class="slot-text pop">${popEntity && this.hass.states[popEntity] ? percentOrDashes(this.hass.states[popEntity].state) : "---"}</div><div class="unit">%</div></span></li>` : html``;
       }
       if (this._config.entity_pos_1?.match('^weather.')) {
         const posEntity = this._config.entity_pos_1;
@@ -1520,7 +1556,7 @@ export class PlatinumWeatherCard extends LitElement {
           const _fdate = forecastDate ? forecastDate.toLocaleDateString(this.locale, { weekday: 'long', month: 'short', day: 'numeric' }) : '';
           const _cond = this.hass.states[tooltipEntity] && tooltipData !== undefined ? stringComputeStateDisplay(this.hass.localize, tooltipData) : '';
           const _wEntF = this._config.entity ? this.hass.states[this._config.entity] : null;
-          const _rows = this._buildTooltipRows({ date: _fdate, condition: _cond, maxT: _fe?.temperature !== undefined ? Number(_fe.temperature) : null, minT: _fe?.templow !== undefined ? Number(_fe.templow) : null, precip: _fe?.precipitation !== undefined ? Number(_fe.precipitation) : null, windSpeed: _fe?.wind_speed !== undefined ? Math.round(Number(_fe.wind_speed)) : null, windBearDeg: _wbDegW, uomPrecip: (_wEntF?.attributes?.precipitation_unit as string) || this.getUOM('precipitation'), uomWind: this._getWindUnit() });
+          const _rows = this._buildTooltipRows({ date: _fdate, condition: _cond, maxT: forecastNumber(_fe?.temperature) ?? null, minT: forecastNumber(_fe?.templow) ?? null, precip: forecastNumber(_fe?.precipitation) ?? null, windSpeed: forecastNumber(_fe?.wind_speed) !== undefined ? Math.round(forecastNumber(_fe?.wind_speed) as number) : null, windBearDeg: _wbDegW, uomPrecip: (_wEntF?.attributes?.precipitation_unit as string) || this.getUOM('precipitation'), uomWind: this._getWindUnit() });
           tooltip = html`<div class="fcasttooltipblock" id="fcast-summary-${i}" style="width:${days * 100}%;left:-${i * 100}%;">${unsafeHTML(_rows)}<span style="content:'';position:absolute;top:100%;left:${(100 / days / 2) + i * (100 / days)}%;margin-left:-7.5px;border-width:7.5px;border-style:solid;border-color:#FFA100 transparent transparent transparent;"></span></div>`;
       } else {
         start = this._config.entity_summary_1 ? this._config.entity_summary_1.match(/(\d+)(?!.*\d)/g) : false;
@@ -1538,7 +1574,7 @@ export class PlatinumWeatherCard extends LitElement {
                 : this.hass.states[tooltipEntity].state)
             : '';
           const _wEntF2 = this._config.entity ? this.hass.states[this._config.entity] : null;
-          const _rows2b = this._buildTooltipRows({ date: _fdate2b, condition: _cond2b, maxT: _fe2b?.temperature !== undefined ? Number(_fe2b.temperature) : null, minT: _fe2b?.templow !== undefined ? Number(_fe2b.templow) : null, precip: _fe2b?.precipitation !== undefined ? Number(_fe2b.precipitation) : null, windSpeed: _fe2b?.wind_speed !== undefined ? Math.round(Number(_fe2b.wind_speed)) : null, windBearDeg: _wbDeg2b, uomPrecip: (_wEntF2?.attributes?.precipitation_unit as string) || this.getUOM('precipitation'), uomWind: this._getWindUnit() });
+          const _rows2b = this._buildTooltipRows({ date: _fdate2b, condition: _cond2b, maxT: forecastNumber(_fe2b?.temperature) ?? null, minT: forecastNumber(_fe2b?.templow) ?? null, precip: forecastNumber(_fe2b?.precipitation) ?? null, windSpeed: forecastNumber(_fe2b?.wind_speed) !== undefined ? Math.round(forecastNumber(_fe2b?.wind_speed) as number) : null, windBearDeg: _wbDeg2b, uomPrecip: (_wEntF2?.attributes?.precipitation_unit as string) || this.getUOM('precipitation'), uomWind: this._getWindUnit() });
           tooltip = html`<div class="fcasttooltipblock" id="fcast-summary-${i}" style="width:${days * 100}%;left:-${i * 100}%;">${unsafeHTML(_rows2b)}<span style="content:'';position:absolute;top:100%;left:${(100 / days / 2) + i * (100 / days)}%;margin-left:-7.5px;border-width:7.5px;border-style:solid;border-color:#FFA100 transparent transparent transparent;"></span></div>`;
       }
 
@@ -1553,8 +1589,8 @@ export class PlatinumWeatherCard extends LitElement {
             ${this._config.option_show_forecast_wind === true ? (() => {
               const fi = (this._config.option_show_current_day ? 0 : 1) + i;
               const fe = this.forecast1 && this.forecast1[fi];
-              if (!fe || fe.wind_speed === undefined) return html``;
-              const wSpeed = Math.round(Number(fe.wind_speed));
+              if (!fe || forecastNumber(fe.wind_speed) === undefined) return html``;
+              const wSpeed = Math.round(forecastNumber(fe.wind_speed) as number);
               // Convert bearing: numeric degrees OR compass string → degrees
               const compassMap: {[k:string]:number} = (this.constructor as typeof PlatinumWeatherCard).COMPASS_DEG;
               let wBear: number | null = null;
@@ -1696,13 +1732,13 @@ export class PlatinumWeatherCard extends LitElement {
         }
       //const popData = this._getForecastPropFromWeather(this.hass.states[popEntity].attributes.forecast, forecastDate, 'precipitation_probability');
         pop = popEntity ? html`<div class="f-slot-vert"><div class="f-label">Chance of rain </div>
-        <div class="pop">${this.hass.states[popEntity] && popData !== undefined ? Math.round(Number(popData)) : "---"}</div><div class="unit">%</div></div>` : html``;
+        <div class="pop">${this.hass.states[popEntity] ? percentOrDashes(popData) : "---"}</div><div class="unit">%</div></div>` : html``;
       } else {
         start = this._config.entity_pop_1 ? this._config.entity_pop_1.match(/(\d+)(?!.*\d)/g) : false;
         const popEntity = start && this._config.entity_pop_1 ? this._config.entity_pop_1.replace(/(\d+)(?!.*\d)/g, String(Number(start) + i)) : undefined;
         pop = start ? html`
           <div class="f-slot-vert"><div class="f-label">Chance of rain </div>
-          <div class="pop">${popEntity && this.hass.states[popEntity] ? Math.round(Number(this.hass.states[popEntity].state)) : "---"}</div><div class="unit">%</div></div>` : html``;
+          <div class="pop">${popEntity && this.hass.states[popEntity] ? percentOrDashes(this.hass.states[popEntity].state) : "---"}</div><div class="unit">%</div></div>` : html``;
       }
       if (this._config.entity_pos_1?.match('^weather.')) {
         const posEntity = this._config.entity_pos_1;
@@ -1833,9 +1869,10 @@ export class PlatinumWeatherCard extends LitElement {
       // Its temperature is a low, and showing it as the high of the day was wrong.
       if (isDay(only) === false) {
         if (propKey === 'temperature') return undefined;
-        if (propKey === 'templow') return only.temperature !== undefined ? String(only.temperature) : undefined;
+        if (propKey === 'templow') { const t = forecastValue(only, 'temperature'); return t !== undefined ? String(t) : undefined; }
       }
-      return only[propKey] !== undefined ? String(only[propKey]) : undefined;
+      const v = forecastValue(only, propKey);
+      return v !== undefined ? String(v) : undefined;
     }
     else if (forecastForThisDay.length >= 2) {
       const dayForecast = forecastForThisDay.find(o => isDay(o) === true);
@@ -1843,9 +1880,11 @@ export class PlatinumWeatherCard extends LitElement {
 
       //Get low temp from night forecast
       if (propKey === 'templow') {
-        return nightForecast && nightForecast['temperature'] !== undefined ? String(nightForecast['temperature']) : undefined;
+        const t = forecastValue(nightForecast, 'temperature');
+        return t !== undefined ? String(t) : undefined;
       }
-      return dayForecast && dayForecast[propKey] !== undefined ? String(dayForecast[propKey]) : undefined;
+      const v = forecastValue(dayForecast, propKey);
+      return v !== undefined ? String(v) : undefined;
     }
 
     return undefined;
@@ -1959,11 +1998,11 @@ export class PlatinumWeatherCard extends LitElement {
 
     const decimals = this._config?.option_today_temperature_decimals === true ? 1 : 0;
     const showRain = this._config?.option_hourly_precipitation !== false
-      && forecast.some((f) => Number(f.precipitation) > 0);
+      && forecast.some((f) => (forecastNumber(f.precipitation) ?? 0) > 0);
     // The chance of rain, as the amount is: under the hours that have one, and the row is dropped when the whole span is dry or
     // the provider gives none (discussion #34). On unless turned off: the strip is new in this version.
     const showPop = this._config?.option_hourly_pop !== false
-      && forecast.some((f) => Math.round(Number(f.precipitation_probability)) > 0);
+      && forecast.some((f) => Math.round(forecastNumber(f.precipitation_probability) ?? 0) > 0);
     const showWind = this._config?.option_hourly_wind === true;
     const shadeNight = this._config?.option_hourly_shade_night !== false;
     const lat = this.hass?.config?.latitude;
@@ -1985,8 +2024,8 @@ export class PlatinumWeatherCard extends LitElement {
           && sunElevation(when, lat, lon) < -0.833;
       const url = this._getIconUrl(condition ? this._weatherIcon(condition) : 'unknown', true, hourIsNight);
 
-      const t = Number(f.temperature);
-      const temp = isFinite(t)
+      const t = forecastNumber(f.temperature);
+      const temp = t !== undefined
         ? `${t.toLocaleString(this.locale, {
             minimumFractionDigits: decimals, maximumFractionDigits: decimals })}°`
         : '---';
@@ -1997,8 +2036,8 @@ export class PlatinumWeatherCard extends LitElement {
 
       const windBits: string[] = [];
       if (showWind) {
-        const ws = Number(f.wind_speed);
-        if (isFinite(ws)) {
+        const ws = forecastNumber(f.wind_speed);
+        if (ws !== undefined) {
           // The unit comes from the entity the number came from, not from the
           // system settings — the mistake behind #20, and the forecast entity
           // is exactly where the two are most likely to disagree: Met.no
@@ -2010,12 +2049,12 @@ export class PlatinumWeatherCard extends LitElement {
         }
       }
 
-      const chance = Math.round(Number(f.precipitation_probability));
+      const chance = Math.round(forecastNumber(f.precipitation_probability) ?? 0);
       const pop = showPop
         ? html`<div class="hourly-pop">${chance > 0 ? `${chance}%` : ''}</div>`
         : html``;
 
-      const p = Number(f.precipitation);
+      const p = forecastNumber(f.precipitation) ?? 0;
       // Only where something is expected: a column of zeroes is noise, and the
       // row is dropped entirely when the whole span is dry.
       const rain = showRain
@@ -2665,7 +2704,7 @@ export class PlatinumWeatherCard extends LitElement {
   private _firstDayProp(prop: string): any {
     const f = this.forecast1;
     if (f === undefined || f.length === 0) return undefined;
-    if (this._stripForecastType !== 'twice_daily') return (f[0] as any)[prop];
+    if (this._stripForecastType !== 'twice_daily') return forecastValue(f[0] as unknown as Record<string, unknown>, prop);
     return this._getForecastPropFromWeather(f, new Date(f[0].datetime), prop);
   }
 
@@ -2686,10 +2725,8 @@ export class PlatinumWeatherCard extends LitElement {
 
     const pop = this._config.entity_pop && this.hass.states[this._config.entity_pop] !== undefined
       ? this._config.entity_pop.match('^weather.') === null
-        ? (this.hass.states[this._config.entity_pop].state === 'unknown' || this.hass.states[this._config.entity_pop].state === 'unavailable')
-          ? '---'
-          : Math.round(Number(this.hass.states[this._config.entity_pop].state))
-        : forecast_pop !== undefined ? Math.round(Number(forecast_pop)) : '---'
+        ? percentOrDashes(this.hass.states[this._config.entity_pop].state)
+        : percentOrDashes(forecast_pop)
       : "---";
     const pop_units = pop !== "---" ? html`<div class="slot-text unit">%</div>` : html``;
 
@@ -2722,14 +2759,8 @@ export class PlatinumWeatherCard extends LitElement {
 
     const pop = this._config.entity_pop && this.hass.states[this._config.entity_pop] !== undefined
       ? this._config.entity_pop.match('^weather.') === null
-        ? (this.hass.states[this._config.entity_pop].state === 'unknown' || this.hass.states[this._config.entity_pop].state === 'unavailable')
-          ? '---'
-          : Math.round(Number(this.hass.states[this._config.entity_pop].state))
-      //: this.hass.states[this._config.entity_pop].attributes.forecast[0].precipitation_probability !== undefined
-        : forecast_pop !== undefined
-          ? Math.round(Number(forecast_pop))
-        //? Math.round(Number(this.hass.states[this._config.entity_pop].attributes.forecast[0].precipitation_probability))
-          : '---'
+        ? percentOrDashes(this.hass.states[this._config.entity_pop].state)
+        : percentOrDashes(forecast_pop)
       : "---";
     const pop_units = pop !== "---" ? html`<div class="slot-text unit">%</div>` : html``;
     return html`
