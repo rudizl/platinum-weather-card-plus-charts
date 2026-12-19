@@ -90,7 +90,7 @@ describe('the hourly view is columns, like the days above it', () => {
 
   it('falls back rather than printing NaN', () => {
     // Providers do occasionally send a null temperature for a single hour.
-    expect(fn).toMatch(/isFinite\(t\)/);
+    expect(fn).toMatch(/forecastNumber\(f\.temperature\)/);
     expect(fn).toContain("'---'");
   });
 

@@ -103,11 +103,22 @@ describe('the per-day keys that are the user\'s own are left alone', () => {
     expect(columns(el)).toBeGreaterThan(0);
   });
 
-  it('when only some are set, even to a weather entity', async () => {
-    const { el } = await mount({ ...strip, forecast_type: 'daily', entity_forecast_max_1: DAILY });
+  it('when only some are set, and the icon is one of them', async () => {
+    const { el } = await mount({ ...strip, forecast_type: 'daily', entity_forecast_icon_1: DAILY, entity_forecast_max_1: DAILY });
     const inside = (el as unknown as { _config: Record<string, unknown> })._config;
-    expect(inside.entity_forecast_icon_1, 'filled in around a key the user chose').toBeUndefined();
+    expect(inside.entity_pop_1, 'filled in around keys the user chose').toBeUndefined();
     expect(inside.entity_forecast_max_1).toBe(DAILY);
+  });
+
+  // #133: without the icon the strip ended before its first day, so a card that set only the chance of rain had no days at all.
+  // The keys the user left empty are filled now, and the ones the user set are still theirs.
+  it('but without the icon the empty keys are the weather entity, and the user\'s own stay', async () => {
+    const { el } = await mount({ ...strip, forecast_type: 'daily', entity_forecast_max_1: 'sensor.max_1' }, sensors);
+    const inside = (el as unknown as { _config: Record<string, unknown> })._config;
+    expect(inside.entity_forecast_icon_1).toBe(DAILY);
+    expect(inside.entity_pop_1).toBe(DAILY);
+    expect(inside.entity_forecast_max_1).toBe('sensor.max_1');
+    expect(el.shadowRoot?.querySelectorAll('.day-horiz').length).toBe(5);
   });
 
   it('when there is no weather_entity at all', async () => {

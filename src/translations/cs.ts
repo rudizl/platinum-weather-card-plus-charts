@@ -410,6 +410,8 @@ const cs: Translation = {
   "card": {
     "tab_daily": "Denní",
     "tab_hourly": "Hodinová",
+    "forecast_chance_of_rain": "Pravděpodobnost deště",
+    "forecast_possible_rain": "Možné srážky",
     "comfort_dry": "Sucho",
     "comfort_pleasant": "Příjemně",
     "comfort_comfortable": "Pohodlně",
