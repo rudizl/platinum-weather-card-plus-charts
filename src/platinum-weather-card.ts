@@ -1731,13 +1731,13 @@ export class PlatinumWeatherCard extends LitElement {
           popData = this._getForecastPropFromWeather(this.forecast1, forecastDate, 'precipitation_probability');
         }
       //const popData = this._getForecastPropFromWeather(this.hass.states[popEntity].attributes.forecast, forecastDate, 'precipitation_probability');
-        pop = popEntity ? html`<div class="f-slot-vert"><div class="f-label">Chance of rain </div>
+        pop = popEntity ? html`<div class="f-slot-vert"><div class="f-label">${tCard(this.locale, 'forecast_chance_of_rain')} </div>
         <div class="pop">${this.hass.states[popEntity] ? percentOrDashes(popData) : "---"}</div><div class="unit">%</div></div>` : html``;
       } else {
         start = this._config.entity_pop_1 ? this._config.entity_pop_1.match(/(\d+)(?!.*\d)/g) : false;
         const popEntity = start && this._config.entity_pop_1 ? this._config.entity_pop_1.replace(/(\d+)(?!.*\d)/g, String(Number(start) + i)) : undefined;
         pop = start ? html`
-          <div class="f-slot-vert"><div class="f-label">Chance of rain </div>
+          <div class="f-slot-vert"><div class="f-label">${tCard(this.locale, 'forecast_chance_of_rain')} </div>
           <div class="pop">${popEntity && this.hass.states[popEntity] ? percentOrDashes(this.hass.states[popEntity].state) : "---"}</div><div class="unit">%</div></div>` : html``;
       }
       if (this._config.entity_pos_1?.match('^weather.')) {
@@ -1749,13 +1749,13 @@ export class PlatinumWeatherCard extends LitElement {
           posData = this._getForecastPropFromWeather(this.forecast1, forecastDate, 'precipitation');
         }
       //const posData = this._getForecastPropFromWeather(this.hass.states[posEntity].attributes.forecast, forecastDate, 'precipitation');
-        pos = posEntity ? html`<div class="f-slot-vert"><div class="f-label">Possible rain </div>
+        pos = posEntity ? html`<div class="f-slot-vert"><div class="f-label">${tCard(this.locale, 'forecast_possible_rain')} </div>
         <div class="pos">${this.hass.states[posEntity] && posData !== undefined ? this._localNumber(posData) : "---"}</div><div class="unit">${this._precipUnit(posEntity)}</div></div>` : html``;
       } else {
         start = this._config.entity_pos_1 ? this._config.entity_pos_1.match(/(\d+)(?!.*\d)/g) : false;
         const posEntity = start && this._config.entity_pos_1 ? this._config.entity_pos_1.replace(/(\d+)(?!.*\d)/g, String(Number(start) + i)) : undefined;
         pos = start ? html`
-          <div class="f-slot-vert"><div class="f-label">Possible rain </div>
+          <div class="f-slot-vert"><div class="f-label">${tCard(this.locale, 'forecast_possible_rain')} </div>
           <div class="pos">${posEntity && this.hass.states[posEntity] ? this._localNumber(this.hass.states[posEntity].state) : "---"}</div>
           <div class="unit">${this.getUOM('precipitation')}</div></div>` : html``;
       }

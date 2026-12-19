@@ -410,6 +410,8 @@ const it: Translation = {
   "card": {
     "tab_daily": "Giornaliera",
     "tab_hourly": "Oraria",
+    "forecast_chance_of_rain": "Probabilità di pioggia",
+    "forecast_possible_rain": "Pioggia possibile",
     "comfort_dry": "Secco",
     "comfort_pleasant": "Gradevole",
     "comfort_comfortable": "Confortevole",

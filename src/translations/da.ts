@@ -410,6 +410,8 @@ const da: Translation = {
   "card": {
     "tab_daily": "Daglig",
     "tab_hourly": "Time",
+    "forecast_chance_of_rain": "Sandsynlighed for regn",
+    "forecast_possible_rain": "Mulig regn",
     "comfort_dry": "Tørt",
     "comfort_pleasant": "Behageligt",
     "comfort_comfortable": "Komfortabelt",

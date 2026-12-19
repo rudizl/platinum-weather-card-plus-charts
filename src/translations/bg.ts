@@ -410,6 +410,8 @@ const bg: Translation = {
   "card": {
     "tab_daily": "Дневна",
     "tab_hourly": "Почасова",
+    "forecast_chance_of_rain": "Вероятност за валеж",
+    "forecast_possible_rain": "Възможни валежи",
     "comfort_dry": "Сухо",
     "comfort_pleasant": "Приятно",
     "comfort_comfortable": "Комфортно",

@@ -410,6 +410,8 @@ const nl: Translation = {
   "card": {
     "tab_daily": "Dagelijks",
     "tab_hourly": "Per uur",
+    "forecast_chance_of_rain": "Kans op regen",
+    "forecast_possible_rain": "Mogelijke regen",
     "comfort_dry": "Droog",
     "comfort_pleasant": "Aangenaam",
     "comfort_comfortable": "Comfortabel",
