@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import '../src/platinum-weather-card';
 import { forecastNumber } from '../src/platinum-weather-card';
-import { makeHass, baseConfig, renderCard } from './helpers';
+import { makeHass, baseConfig, renderCard, warnings } from './helpers';
 
 // #133: the DWD integration sends precipitation_probability: null for every day and every hour when it reads MOSMIX_S (its
 // "hourly update" option), which has no chance of rain at all. The card turned null into the text "null" and that into NaN, and
@@ -204,5 +204,26 @@ describe('a series of sensors for the chance of rain, and nothing else for the s
       { ...series, 'sensor.regenwahrscheinlichkeit_3': { state: 'unknown' } });
     expect(across(el)).toEqual(['10', '20', '---', '40', '50']);
     expect(html(el)).not.toContain('NaN');
+  });
+});
+
+// The configuration check looks for the key, not for a number: a provider that has the chance of rain and none for tomorrow
+// (DWD's null) is no fault of the configuration. A provider that has no such key still gets its warning, as before (#133).
+describe('the warning for a key set to the weather entity by hand (#133)', () => {
+  const popWarning = (el: HTMLElement) => warnings(el).filter((w) => w.includes('precipitation_probability'));
+  it('is not given when every day says null, and the days show the dashes', async () => {
+    const el = await mount({ entity_pop_1: W }, days(() => null));
+    expect(popWarning(el)).toEqual([]);
+    expect(across(el)).toEqual(['---', '---', '---', '---', '---']);
+  });
+  it('is not given either with all six keys set by hand', async () => {
+    const six = { entity_forecast_icon_1: W, entity_summary_1: W, entity_forecast_min_1: W, entity_forecast_max_1: W, entity_pop_1: W, entity_pos_1: W };
+    const el = await mount(six, days(() => null, () => ({ templow: null, precipitation: null })));
+    expect(warnings(el)).toEqual([]);
+  });
+  it('is still given where the provider has no such key', async () => {
+    const el = await mount({ entity_pop_1: W }, days(() => undefined));
+    expect(popWarning(el).length).toBe(1);
+    expect(popWarning(el)[0]).toContain('entity_pop_1 attribute forecast[1].precipitation_probability not found');
   });
 });

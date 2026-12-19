@@ -789,31 +789,31 @@ export class PlatinumWeatherCard extends LitElement {
             switch (entityName) {
               //tjl use new forecast subscribe method below
               case 'entity_forecast_icon_1':
-                if (this._getForecastPropFromWeather(forecast, forecastDate, 'condition') === undefined) {
+                if (!this._forecastHasProp(forecast, forecastDate, 'condition')) {
               //if (this._getForecastPropFromWeather(entity.attributes.forecast, forecastDate, 'condition') === undefined) {}
                   this._error.push(`'${entityName} attribute forecast[1].condition not found`);
                 }
                 break
               case 'entity_forecast_min_1':
-                if (this._getForecastPropFromWeather(forecast, forecastDate, 'templow') === undefined) {
+                if (!this._forecastHasProp(forecast, forecastDate, 'templow')) {
               //if (this._getForecastPropFromWeather(entity.attributes.forecast, forecastDate, 'templow') === undefined) {}
                   this._error.push(`'${entityName} attribute forecast[1].templow not found`);
                 }
                 break
               case 'entity_forecast_max_1':
-                if (this._getForecastPropFromWeather(forecast, forecastDate, 'temperature') === undefined) {
+                if (!this._forecastHasProp(forecast, forecastDate, 'temperature')) {
               //if (this._getForecastPropFromWeather(entity.attributes.forecast, forecastDate, 'temperature') === undefined) {}
                   this._error.push(`'${entityName} attribute forecast[1].temperature not found`);
                 }
                 break;
               case 'entity_pop_1':
-                if (this._getForecastPropFromWeather(forecast, forecastDate, 'precipitation_probability') === undefined) {
+                if (!this._forecastHasProp(forecast, forecastDate, 'precipitation_probability')) {
               //if (this._getForecastPropFromWeather(entity.attributes.forecast, forecastDate, 'precipitation_probability') === undefined) {}
                   this._error.push(`'${entityName} attribute forecast[1].precipitation_probability not found`);
                 }
                 break;
               case 'entity_pos_1':
-                if (this._getForecastPropFromWeather(forecast, forecastDate, 'precipitation') === undefined) {
+                if (!this._forecastHasProp(forecast, forecastDate, 'precipitation')) {
               //if (this._getForecastPropFromWeather(entity.attributes.forecast, forecastDate, 'precipitation') === undefined) {}
                   this._error.push(`'${entityName} attribute forecast[1].precipitation not found`);
                 }
@@ -1855,7 +1855,9 @@ export class PlatinumWeatherCard extends LitElement {
     `;
   }
 
-  private _getForecastPropFromWeather(forecast: Array<any> | undefined, date: Date, propKey: string): string | undefined {
+  // The entry of a date that a figure of the day is read from, and the key it is under there. For a date with two entries
+  // (twice daily) the figures are the day's, and the low is the night's temperature.
+  private _forecastSource(forecast: Array<any> | undefined, date: Date, propKey: string): { entry: Record<string, unknown>; key: string } | undefined {
     if (!forecast) return undefined;
     const day = date.toDateString();
     const forecastForThisDay = forecast.filter(o => new Date(o.datetime).toDateString() === day);
@@ -1869,25 +1871,35 @@ export class PlatinumWeatherCard extends LitElement {
       // Its temperature is a low, and showing it as the high of the day was wrong.
       if (isDay(only) === false) {
         if (propKey === 'temperature') return undefined;
-        if (propKey === 'templow') { const t = forecastValue(only, 'temperature'); return t !== undefined ? String(t) : undefined; }
+        if (propKey === 'templow') return { entry: only, key: 'temperature' };
       }
-      const v = forecastValue(only, propKey);
-      return v !== undefined ? String(v) : undefined;
+      return { entry: only, key: propKey };
     }
     else if (forecastForThisDay.length >= 2) {
       const dayForecast = forecastForThisDay.find(o => isDay(o) === true);
       const nightForecast = forecastForThisDay.find(o => isDay(o) === false);
 
       //Get low temp from night forecast
-      if (propKey === 'templow') {
-        const t = forecastValue(nightForecast, 'temperature');
-        return t !== undefined ? String(t) : undefined;
-      }
-      const v = forecastValue(dayForecast, propKey);
-      return v !== undefined ? String(v) : undefined;
+      if (propKey === 'templow') return nightForecast ? { entry: nightForecast, key: 'temperature' } : undefined;
+      return dayForecast ? { entry: dayForecast, key: propKey } : undefined;
     }
 
     return undefined;
+  }
+
+  // A figure of the day, as text, or undefined when the provider gave none: null and, for a number, text that is not one (#133).
+  private _getForecastPropFromWeather(forecast: Array<any> | undefined, date: Date, propKey: string): string | undefined {
+    const src = this._forecastSource(forecast, date, propKey);
+    const v = src ? forecastValue(src.entry, src.key) : undefined;
+    return v !== undefined ? String(v) : undefined;
+  }
+
+  // Whether the provider has the key at all for that day, whatever its value. A provider that has a chance of rain but none for
+  // tomorrow says null (DWD from MOSMIX_S), and that is no fault of the configuration: the strip shows its dashes, and the
+  // warning is for a provider that does not have the key (#133).
+  private _forecastHasProp(forecast: Array<any> | undefined, date: Date, propKey: string): boolean {
+    const src = this._forecastSource(forecast, date, propKey);
+    return src !== undefined && Object.prototype.hasOwnProperty.call(src.entry, src.key);
   }
 
   private _getCardSizeDailyForecastSection(): number {
