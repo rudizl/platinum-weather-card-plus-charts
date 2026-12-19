@@ -2,6 +2,15 @@
 
 All notable changes to Platinum Weather Card Plus Charts. The newest version is at the top. Each version lists what was **added**, what **changed** and what was **fixed**; the notes of every release, with the same text, are on the [releases page](https://github.com/rudizl/platinum-weather-card-plus-charts/releases).
 
+## 2.7.1 (unreleased)
+
+### Fixed
+
+- **NaN% under the days** (#133, @POB0815). A forecast value that a provider sends as `null`, as DWD does for the chance of rain in its "hourly update" mode (it reads MOSMIX_S, which has none), was turned into the text "null" and then into NaN. A value that is `null`, empty or text that is not a number now counts as missing wherever the card reads the forecast, in the days across and down, the slots of today, the tooltips and the hours, and shows `---`. A number written as text is still read. The configuration check asks whether the provider has the key at all, so a `null` gives no warning row.
+- **A strip with only a sensor series for the chance of rain** (#133). With `entity_pop_1: sensor.x_1` and no `entity_forecast_icon_1`, the strip ended before its first day, because the weather entity filled none of the six per-day settings once any of them was set. Without the icon, the ones left empty are now the weather entity; the ones you set stay yours.
+- **The labels of the vertical daily forecast** (#106). "Chance of rain" and "Possible rain" were written in English on a card in any language. They are translated in the 15 languages.
+- **The README**, checked against 2.7.0 and corrected in 26 places, and a test in CI that checks it against the code (#130).
+
 ## 2.7.0 (2026-12-18)
 
 **In short:** the weather moves behind the card, a pack of photographic icons, and softer warnings. Everything of 2.6.0 is in it too.
