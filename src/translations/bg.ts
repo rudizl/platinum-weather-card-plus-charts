@@ -412,6 +412,8 @@ const bg: Translation = {
     "tab_hourly": "Почасова",
     "forecast_chance_of_rain": "Вероятност за валеж",
     "forecast_possible_rain": "Възможни валежи",
+    "forecast_min_label": "Мин:",
+    "forecast_max_label": "Макс:",
     "comfort_dry": "Сухо",
     "comfort_pleasant": "Приятно",
     "comfort_comfortable": "Комфортно",

@@ -412,6 +412,8 @@ const sr: Translation = {
     "tab_hourly": "По сату",
     "forecast_chance_of_rain": "Вероватноћа кише",
     "forecast_possible_rain": "Могућа киша",
+    "forecast_min_label": "Мин:",
+    "forecast_max_label": "Макс:",
     "comfort_dry": "Суво",
     "comfort_pleasant": "Пријатно",
     "comfort_comfortable": "Удобно",

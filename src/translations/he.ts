@@ -412,6 +412,8 @@ const he: Translation = {
     "tab_hourly": "שעתית",
     "forecast_chance_of_rain": "סיכוי לגשם",
     "forecast_possible_rain": "גשם אפשרי",
+    "forecast_min_label": "מינ:",
+    "forecast_max_label": "מקס:",
     "comfort_dry": "יבש",
     "comfort_pleasant": "נעים",
     "comfort_comfortable": "נוח",

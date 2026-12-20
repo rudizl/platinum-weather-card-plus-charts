@@ -1714,12 +1714,12 @@ export class PlatinumWeatherCard extends LitElement {
       const tempUnit = html`<div class="unit-temp-small">${this.getUOM("temperature")}</div>`;
       const min = minTemp ? html`
         <div class="f-slot-vert">
-          <div class="temp-label">Min: </div>
+          <div class="temp-label">${tCard(this.locale, 'forecast_min_label')} </div>
           <div class="low-temp">${Number(minTemp).toLocaleString(this.locale, { minimumFractionDigits: this._config.option_forecast_decimals ? 1 : 0, maximumFractionDigits: this._config.option_forecast_decimals ? 1 : 0 })}</div>${tempUnit}
         </div>` : html`---`;
       const max = maxTemp ? html`
         <div class="f-slot-vert">
-          <div class="temp-label">Max: </div>
+          <div class="temp-label">${tCard(this.locale, 'forecast_max_label')} </div>
           <div class="high-temp">${Number(maxTemp).toLocaleString(this.locale, { minimumFractionDigits: this._config.option_forecast_decimals ? 1 : 0, maximumFractionDigits: this._config.option_forecast_decimals ? 1 : 0 })}</div>${tempUnit}
         </div>` : html`---`;
       if (this._config.entity_pop_1?.match('^weather.')) {
@@ -5925,6 +5925,7 @@ export class PlatinumWeatherCard extends LitElement {
       }
       .day-vert-rain {
         flex: 2;
+        min-width: 0;
         text-align: left;
         float: left;
         padding-left: 1em;
@@ -5978,11 +5979,28 @@ export class PlatinumWeatherCard extends LitElement {
         font-weight: 300;
         margin-top: -24px;
       }
+      /* One line of the days down. In a narrow card the label gives way and ends in an ellipsis; the figure and its unit are
+         always shown whole (#106). At least 24 px, and a little more where the smaller unit on the baseline asks for it (the
+         chance of rain and the rain take 26), as the table it used to be did: the days keep their height. */
       .f-slot-vert {
-        display: table;
+        display: flex;
+        align-items: baseline;
         overflow: hidden;
-        height: 24px;
+        min-height: 24px;
         font-weight: 300;
+      }
+      .f-slot-vert > * {
+        flex-shrink: 0;
+      }
+      .f-slot-vert > .unit-temp-small {
+        align-self: flex-start;
+      }
+      .f-slot-vert > .f-label {
+        flex-shrink: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .f-slot-minmax {
         width: 100%;
@@ -6026,9 +6044,10 @@ export class PlatinumWeatherCard extends LitElement {
         width: 21px;
         text-align: right;
       }
+      /* at least the 32 px it always had, so the figures stay where they were; a longer word (Макс:) takes what it needs */
       .temp-label {
         display: table-cell;
-        width: 32px;
+        min-width: 32px;
         font-weight: 300;
       }
       .f-label {

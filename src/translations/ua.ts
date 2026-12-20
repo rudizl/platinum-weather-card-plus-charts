@@ -412,6 +412,8 @@ const ua: Translation = {
     "tab_hourly": "Погодинний",
     "forecast_chance_of_rain": "Ймовірність дощу",
     "forecast_possible_rain": "Можливий дощ",
+    "forecast_min_label": "Мін:",
+    "forecast_max_label": "Макс:",
     "comfort_dry": "Сухо",
     "comfort_pleasant": "Приємно",
     "comfort_comfortable": "Комфортно",
