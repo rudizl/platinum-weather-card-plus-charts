@@ -412,6 +412,8 @@ const fr: Translation = {
     "tab_hourly": "Horaire",
     "forecast_chance_of_rain": "Probabilité de pluie",
     "forecast_possible_rain": "Pluie possible",
+    "forecast_min_label": "Min :",
+    "forecast_max_label": "Max :",
     "comfort_dry": "Sec",
     "comfort_pleasant": "Agréable",
     "comfort_comfortable": "Confortable",

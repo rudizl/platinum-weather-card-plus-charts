@@ -412,6 +412,8 @@ const nl: Translation = {
     "tab_hourly": "Per uur",
     "forecast_chance_of_rain": "Kans op regen",
     "forecast_possible_rain": "Mogelijke regen",
+    "forecast_min_label": "Min:",
+    "forecast_max_label": "Max:",
     "comfort_dry": "Droog",
     "comfort_pleasant": "Aangenaam",
     "comfort_comfortable": "Comfortabel",
