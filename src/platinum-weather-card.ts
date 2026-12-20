@@ -4012,19 +4012,24 @@ export class PlatinumWeatherCard extends LitElement {
 
   localeTextMoonPhase(phase: string): string { return tMoonPhase(this.locale, phase); }
 
-  // What a custom slot shows of its sensor (#136). A number is rounded to the display precision set for the entity in Home
-  // Assistant and written with the decimal mark of the card's language; with no precision set it keeps the digits it came with.
-  // Any other state is shown as Home Assistant shows it, without a unit (the slot has its own, custom*_units), and a sensor that is
-  // unknown, unavailable or not there is "---", as in the other slots.
+  // What a custom slot shows of its sensor (#136). As in Home Assistant, a state is written as a number only when the sensor is a
+  // numeric one: it has a display precision, a unit or a state class. Then it is rounded to the display precision set for the
+  // entity and written with the decimal mark and the grouping of the card's language; with no precision set it keeps the digits
+  // it came with. Any other state, "2026" or "09000" from a sensor with no unit say, is shown as Home Assistant shows it, without
+  // a unit (the slot has its own, custom*_units), and a sensor that is unknown, unavailable or not there is "---", as in the other
+  // slots. Only a plain decimal is a number: "0x1A" is not.
   private _customSlotValue(entityId: string | undefined): string {
     const stateObj = entityId ? this.hass.states[entityId] : undefined;
     if (!stateObj || stateObj.state === 'unknown' || stateObj.state === 'unavailable' || stateObj.state === '') return '---';
     const state = String(stateObj.state).trim();
-    if (state !== '' && isFinite(Number(state))) {
-      const entities = (this.hass as unknown as { entities?: Record<string, { display_precision?: number }> }).entities;
-      const precision = entities?.[entityId as string]?.display_precision;
-      const asGiven = /e/i.test(state) ? undefined : Math.min((state.split('.')[1] ?? '').replace(/\D.*$/, '').length, 20);
-      return this._localNumber(state, typeof precision === 'number' && precision >= 0 ? Math.min(precision, 20) : asGiven);
+    const entities = (this.hass as unknown as { entities?: Record<string, { display_precision?: number }> }).entities;
+    const dp = entities?.[entityId as string]?.display_precision;
+    const precision = typeof dp === 'number' && dp >= 0 ? Math.min(dp, 20) : undefined;
+    const attrs = (stateObj.attributes ?? {}) as Record<string, unknown>;
+    const numericSensor = precision !== undefined || attrs.unit_of_measurement !== undefined || attrs.state_class !== undefined;
+    if (numericSensor && /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(state)) {
+      const asGiven = /e/i.test(state) ? undefined : Math.min((state.split('.')[1] ?? '').length, 20);
+      return this._localNumber(state, precision ?? asGiven);
     }
     const formatted = this.hassExtended?.formatEntityState ? this.hassExtended.formatEntityState(stateObj) : state;
     return formatted || state;
