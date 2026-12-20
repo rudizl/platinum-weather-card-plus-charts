@@ -1714,12 +1714,12 @@ export class PlatinumWeatherCard extends LitElement {
       const tempUnit = html`<div class="unit-temp-small">${this.getUOM("temperature")}</div>`;
       const min = minTemp ? html`
         <div class="f-slot-vert">
-          <div class="temp-label">Min: </div>
+          <div class="temp-label">${tCard(this.locale, 'forecast_min_label')} </div>
           <div class="low-temp">${Number(minTemp).toLocaleString(this.locale, { minimumFractionDigits: this._config.option_forecast_decimals ? 1 : 0, maximumFractionDigits: this._config.option_forecast_decimals ? 1 : 0 })}</div>${tempUnit}
         </div>` : html`---`;
       const max = maxTemp ? html`
         <div class="f-slot-vert">
-          <div class="temp-label">Max: </div>
+          <div class="temp-label">${tCard(this.locale, 'forecast_max_label')} </div>
           <div class="high-temp">${Number(maxTemp).toLocaleString(this.locale, { minimumFractionDigits: this._config.option_forecast_decimals ? 1 : 0, maximumFractionDigits: this._config.option_forecast_decimals ? 1 : 0 })}</div>${tempUnit}
         </div>` : html`---`;
       if (this._config.entity_pop_1?.match('^weather.')) {
@@ -4012,69 +4012,48 @@ export class PlatinumWeatherCard extends LitElement {
 
   localeTextMoonPhase(phase: string): string { return tMoonPhase(this.locale, phase); }
 
-  get slotCustom1(): TemplateResult {
-    var icon = this._config.custom1_icon ? this._config.custom1_icon : 'mdi:help-box';
-    var value = this._config.custom1_value && this.hass.states[this._config.custom1_value] !== undefined ? this.hass.states[this._config.custom1_value].state : 'unknown';
-    var unit = this._config.custom1_units ? this._config.custom1_units : '';
-    var label = this._config.custom1_label ? this._config.custom1_label : '';
+  // What a custom slot shows of its sensor (#136). A number is rounded to the display precision set for the entity in Home
+  // Assistant and written with the decimal mark of the card's language; with no precision set it keeps the digits it came with.
+  // Any other state is shown as Home Assistant shows it, without a unit (the slot has its own, custom*_units), and a sensor that is
+  // unknown, unavailable or not there is "---", as in the other slots.
+  private _customSlotValue(entityId: string | undefined): string {
+    const stateObj = entityId ? this.hass.states[entityId] : undefined;
+    if (!stateObj || stateObj.state === 'unknown' || stateObj.state === 'unavailable' || stateObj.state === '') return '---';
+    const state = String(stateObj.state).trim();
+    if (state !== '' && isFinite(Number(state))) {
+      const entities = (this.hass as unknown as { entities?: Record<string, { display_precision?: number }> }).entities;
+      const precision = entities?.[entityId as string]?.display_precision;
+      const asGiven = /e/i.test(state) ? undefined : Math.min((state.split('.')[1] ?? '').replace(/\D.*$/, '').length, 20);
+      return this._localNumber(state, typeof precision === 'number' && precision >= 0 ? Math.min(precision, 20) : asGiven);
+    }
+    const formatted = this.hassExtended?.formatEntityState ? this.hassExtended.formatEntityState(stateObj) : state;
+    return formatted || state;
+  }
+
+  private _slotCustom(n: 1 | 2 | 3 | 4): TemplateResult {
+    const c = this._config as unknown as Record<string, string | undefined>;
+    const icon = c[`custom${n}_icon`] ? c[`custom${n}_icon`] : 'mdi:help-box';
+    const value = this._customSlotValue(c[`custom${n}_value`]);
+    const unit = c[`custom${n}_units`] ? c[`custom${n}_units`] : '';
+    const label = c[`custom${n}_label`] ? c[`custom${n}_label`] : '';
     return html`
-      <li data-slot="custom1">
+      <li data-slot="custom${n}">
         <div class="slot-icon">
           <ha-icon icon=${icon}></ha-icon>
         </div>
         ${label ? html`<div class="slot-text label-text">${label}</div>` : html``}
-        <div class="slot-text trim custom-1-text" title="${value}">${value}</div><div class="slot-text unit">${unit}</div>
+        <div class="slot-text trim custom-${n}-text" title="${value}">${value}</div><div class="slot-text unit">${unit}</div>
       </li>
     `;
   }
 
-  get slotCustom2(): TemplateResult {
-    var icon = this._config.custom2_icon ? this._config.custom2_icon : 'mdi:help-box';
-    var value = this._config.custom2_value && this.hass.states[this._config.custom2_value] !== undefined ? this.hass.states[this._config.custom2_value].state : 'unknown';
-    var unit = this._config.custom2_units ? this._config.custom2_units : '';
-    var label = this._config.custom2_label ? this._config.custom2_label : '';
-    return html`
-      <li data-slot="custom2">
-        <div class="slot-icon">
-          <ha-icon icon=${icon}></ha-icon>
-        </div>
-        ${label ? html`<div class="slot-text label-text">${label}</div>` : html``}
-        <div class="slot-text trim custom-2-text" title="${value}">${value}</div><div class="slot-text unit">${unit}</div>
-      </li>
-    `;
-  }
+  get slotCustom1(): TemplateResult { return this._slotCustom(1); }
 
-  get slotCustom3(): TemplateResult {
-    var icon = this._config.custom3_icon ? this._config.custom3_icon : 'mdi:help-box';
-    var value = this._config.custom3_value && this.hass.states[this._config.custom3_value] !== undefined ? this.hass.states[this._config.custom3_value].state : 'unknown';
-    var unit = this._config.custom3_units ? this._config.custom3_units : '';
-    var label = this._config.custom3_label ? this._config.custom3_label : '';
-    return html`
-      <li data-slot="custom3">
-        <div class="slot-icon">
-          <ha-icon icon=${icon}></ha-icon>
-        </div>
-        ${label ? html`<div class="slot-text label-text">${label}</div>` : html``}
-        <div class="slot-text trim custom-3-text" title="${value}">${value}</div><div class="slot-text unit">${unit}</div>
-      </li>
-    `;
-  }
+  get slotCustom2(): TemplateResult { return this._slotCustom(2); }
 
-  get slotCustom4(): TemplateResult {
-    var icon = this._config.custom4_icon ? this._config.custom4_icon : 'mdi:help-box';
-    var value = this._config.custom4_value && this.hass.states[this._config.custom4_value] !== undefined ? this.hass.states[this._config.custom4_value].state : 'unknown';
-    var unit = this._config.custom4_units ? this._config.custom4_units : '';
-    var label = this._config.custom4_label ? this._config.custom4_label : '';
-    return html`
-      <li data-slot="custom4">
-        <div class="slot-icon">
-          <ha-icon icon=${icon}></ha-icon>
-        </div>
-        ${label ? html`<div class="slot-text label-text">${label}</div>` : html``}
-        <div class="slot-text trim custom-4-text" title="${value}">${value}</div><div class="slot-text unit">${unit}</div>
-      </li>
-    `;
-  }
+  get slotCustom3(): TemplateResult { return this._slotCustom(3); }
+
+  get slotCustom4(): TemplateResult { return this._slotCustom(4); }
 
   // getters that return the value to be shown
   get forecastIcon(): string {
@@ -5925,6 +5904,7 @@ export class PlatinumWeatherCard extends LitElement {
       }
       .day-vert-rain {
         flex: 2;
+        min-width: 0;
         text-align: left;
         float: left;
         padding-left: 1em;
@@ -5978,11 +5958,28 @@ export class PlatinumWeatherCard extends LitElement {
         font-weight: 300;
         margin-top: -24px;
       }
+      /* One line of the days down. In a narrow card the label gives way and ends in an ellipsis; the figure and its unit are
+         always shown whole (#106). At least 24 px, and a little more where the smaller unit on the baseline asks for it (the
+         chance of rain and the rain take 26), as the table it used to be did: the days keep their height. */
       .f-slot-vert {
-        display: table;
+        display: flex;
+        align-items: baseline;
         overflow: hidden;
-        height: 24px;
+        min-height: 24px;
         font-weight: 300;
+      }
+      .f-slot-vert > * {
+        flex-shrink: 0;
+      }
+      .f-slot-vert > .unit-temp-small {
+        align-self: flex-start;
+      }
+      .f-slot-vert > .f-label {
+        flex-shrink: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .f-slot-minmax {
         width: 100%;
@@ -6026,9 +6023,10 @@ export class PlatinumWeatherCard extends LitElement {
         width: 21px;
         text-align: right;
       }
+      /* at least the 32 px it always had, so the figures stay where they were; a longer word (Макс:) takes what it needs */
       .temp-label {
         display: table-cell;
-        width: 32px;
+        min-width: 32px;
         font-weight: 300;
       }
       .f-label {

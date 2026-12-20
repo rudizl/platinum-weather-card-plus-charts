@@ -412,6 +412,8 @@ const da: Translation = {
     "tab_hourly": "Time",
     "forecast_chance_of_rain": "Sandsynlighed for regn",
     "forecast_possible_rain": "Mulig regn",
+    "forecast_min_label": "Min:",
+    "forecast_max_label": "Maks:",
     "comfort_dry": "Tørt",
     "comfort_pleasant": "Behageligt",
     "comfort_comfortable": "Komfortabelt",

@@ -412,6 +412,8 @@ const ru: Translation = {
     "tab_hourly": "Почасовой",
     "forecast_chance_of_rain": "Вероятность дождя",
     "forecast_possible_rain": "Возможный дождь",
+    "forecast_min_label": "Мин:",
+    "forecast_max_label": "Макс:",
     "comfort_dry": "Сухо",
     "comfort_pleasant": "Приятно",
     "comfort_comfortable": "Комфортно",
