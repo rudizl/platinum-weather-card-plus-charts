@@ -63,9 +63,9 @@ describe('the times of the sun with the time format `system` follow the language
 });
 
 describe('the words of the card are translated', () => {
-  // the words that are the same in a language as in English, on purpose: Min and Max are written so in most of them, Obs is short for the
+  // the words that are the same in a language as in English, on purpose: Min and Max (and Min:, Max: of the days down) are written so in most of them, Obs is short for the
   // observed of each, and the Czech say UV index
-  const SAME = new Set(['UV', 'PM2.5', 'PM10', 'Sager', 'Zambretti', 'Min', 'Max', 'Obs Min', 'Obs Max', 'UV index']);
+  const SAME = new Set(['UV', 'PM2.5', 'PM10', 'Sager', 'Zambretti', 'Min', 'Max', 'Min:', 'Max:', 'Obs Min', 'Obs Max', 'UV index']);
   it('no word of the card is left in English in another language (the German rain rate said "Rate")', () => {
     const en = TRANSLATIONS.en.card;
     const left: string[] = [];

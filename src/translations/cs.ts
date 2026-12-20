@@ -412,6 +412,8 @@ const cs: Translation = {
     "tab_hourly": "Hodinová",
     "forecast_chance_of_rain": "Pravděpodobnost deště",
     "forecast_possible_rain": "Možné srážky",
+    "forecast_min_label": "Min:",
+    "forecast_max_label": "Max:",
     "comfort_dry": "Sucho",
     "comfort_pleasant": "Příjemně",
     "comfort_comfortable": "Pohodlně",

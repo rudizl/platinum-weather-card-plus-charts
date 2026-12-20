@@ -412,6 +412,8 @@ const srLatn: Translation = {
     "tab_hourly": "Po satu",
     "forecast_chance_of_rain": "Verovatnoća kiše",
     "forecast_possible_rain": "Moguća kiša",
+    "forecast_min_label": "Min:",
+    "forecast_max_label": "Maks:",
     "comfort_dry": "Suvo",
     "comfort_pleasant": "Prijatno",
     "comfort_comfortable": "Udobno",
