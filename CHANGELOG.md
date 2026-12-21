@@ -15,6 +15,10 @@ All notable changes to Platinum Weather Card Plus Charts. The newest version is 
 - **The condition in the tooltip of the chart** (#140, @VlastiBroucek). With a weather entity it showed the condition as the forecast has it, `partlycloudy`, while the tooltip of the days above it said "Partly cloudy". Both translate it now and show the same text.
 - **The README**, checked against 2.7.0 and corrected in 26 places, and a test in CI that checks it against the code (#130).
 
+### Maintenance
+
+- **The copyright notices in the license** (#142). The card carries code from Weather Chart Card by @mlamberts78, whose MIT license asks that its notice stays in every copy. `LICENSE` now has `Copyright (c) 2023 Marc Lamberts` beside the line it inherited from Platinum Weather Card, and a line for the maintainer since 2022. The MIT text is the same.
+
 ## 2.7.0 (2026-12-18)
 
 **In short:** the weather moves behind the card, a pack of photographic icons, and softer warnings. Everything of 2.6.0 is in it too.
