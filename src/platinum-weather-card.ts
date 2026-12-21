@@ -2304,7 +2304,10 @@ export class PlatinumWeatherCard extends LitElement {
         const _chartDate = d.datetime ? new Date(d.datetime) : null;
         const _chartProp = (key: string): string | undefined =>
           _chartDate ? this._getForecastPropFromWeather(this.forecast1, _chartDate, key) : undefined;
-        _chartCond = String(_chartProp('detailed_description') ?? _chartProp('condition') ?? '');
+        // translated as the tooltip of the days does it (#140): the chart showed "partlycloudy" where the days said "Partly cloudy"
+        const _chartRaw = _chartProp('detailed_description') ?? _chartProp('condition');
+        _chartCond = this.hass.states[this._config.entity_summary_1] && _chartRaw !== undefined
+          ? stringComputeStateDisplay(this.hass.localize, _chartRaw) ?? '' : '';
       } else if (_summaryStart && this._config.entity_summary_1) {
         const _summaryEntity = this._config.entity_summary_1.replace(/(\d+)(?!.*\d)/g, String(Number(_summaryStart) + i));
         const _summaryState = this.hass.states[_summaryEntity];
